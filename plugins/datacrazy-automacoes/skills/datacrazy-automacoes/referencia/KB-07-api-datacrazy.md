@@ -31,7 +31,7 @@ Níveis usados aqui:
 | saber se uma conexão (WhatsApp, Instagram) está conectada | `GET /instances/{id}` (`status`, `isActive`) | Não há condição de status da conexão. |
 | descobrir o ID de uma etapa, tag, lista, atendente ou motivo de perda pelo nome | `GET /pipelines/{id}/stages`, `GET /tags`, `GET /lists`, `GET /attendants/crm`, `GET /business-loss-reasons` | O JSON importado não conhece os IDs da conta (seção 2.6). |
 | anexar arquivo (PDF, imagem) ao lead ou ao negócio | `POST /leads/{leadId}/attachments`, `POST /business/{businessId}/attachments` | Não há ação nativa de anexo. |
-| criar atividade com vínculo a negócio, etapa ou automação e marcar como obrigatória | `POST /activities` | A ação nativa cobre o caso comum (KB-12); use a API para `linkToStage`, `required` e `flow`. |
+| criar atividade com vínculo a negócio, etapa ou automação e marcar como obrigatória | `POST /activities` | A ação nativa cobre o caso comum (KB-12); use a API para `stage` (vínculo com a etapa), `required` e `flow`. |
 | contar quantos leads têm uma tag | `GET /tags/{id}/leads-count` | Não há bloco que conte. |
 
 **Não use a API** para o que o nativo faz: criar lead ou negócio da sessão, mover o negócio da sessão, adicionar tag, gravar campo, notificar, mandar mensagem na conversa atual. O nativo não gasta limite de requisições, não depende de chave e aparece nos contadores do bloco.
@@ -55,8 +55,12 @@ https://api.g1.datacrazy.io/api/v1/<recurso>
 ### 2.2 Autenticação
 
 - Header `Authorization: Bearer <chave>`. A chave é criada em **Configurações › Chaves de API** (`crm.datacrazy.io/config/api`), aparece uma vez só e pode ter data de expiração.
-- **Nunca** escreva a chave no JSON, no código ou no chat. No bloco API, deixe `value: ""`; no JavaScript, a constante `TOKEN_DATACRAZY = ""`. As duas viram Pendência: "colar a chave da API do Datacrazy".
-- Com várias chamadas no mesmo fluxo, guarde a chave num **parâmetro do sistema do tipo Secreto** e leia de lá: `Bearer {Chave_API|additional-field[Chave_API]}` (KB-16, seção 5; KB-03, seção 4.2). Troca num lugar só e o valor não aparece na sessão. Declare em `data.additionalFields` e registre a Pendência "criar o parâmetro Secreto Chave_API e colar a chave".
+- **Nunca** escreva a chave no JSON, no código ou no chat.
+- **Padrão: a chave mora num parâmetro do sistema do tipo Secreto chamado `Chave_API`** (KB-03, seção 4.2; KB-08, seção 5.1.1) e o fluxo lê de lá:
+  - bloco API: header `Authorization` = `Bearer {Chave_API|additional-field[Chave_API]}` (KB-16, seção 5);
+  - JavaScript: `const TOKEN_DATACRAZY = await session.getAdditionalValue("Chave_API");`.
+  Troca num lugar só, o valor não aparece na inspeção da sessão nem no MCP, e o código não carrega segredo. ⚠️ **O parâmetro tem de nascer Secreto**: Texto não vira Secreto depois (KB-08, seção 5.1.1), e a declaração em `data.additionalFields` não leva `additionalConfigs` (o import criaria um Texto; não medido). Por isso a Pendência vem **antes do import**: "criar na tela Configurações › Parâmetros do sistema o parâmetro **Secreto** Chave_API e colar a chave; só então importar". Declare `Chave_API` em `data.additionalFields` (`entity: "company"`, `type: "string"`) para o import ligar pelo nome ao parâmetro que já existe (o esperado, pelo nome único do campo na conta; ainda não medido, KB-01, seção 3: confira na prévia do import). Se a conta já tem o Secreto com outro nome, use o nome dela.
+- Só quando o cliente não quiser o parâmetro: header com `value: ""` ou `TOKEN_DATACRAZY = ""`, com a Pendência "colar a chave da API do Datacrazy". Mesmo assim a chave nunca é escrita por você.
 - Nos POST, PUT e PATCH, inclua `Content-Type: application/json`.
 
 ### 2.3 Limite de requisições
@@ -131,7 +135,7 @@ Negócios do lead da sessão:
         "options": {
           "url": "https://api.g1.datacrazy.io/api/v1/leads/{ID do lead|leadId}/businesses",
           "method": "GET",
-          "headers": [ { "key": "Authorization", "value": "" } ],
+          "headers": [ { "key": "Authorization", "value": "Bearer {Chave_API|additional-field[Chave_API]}" } ],
           "query": [ { "key": "take", "value": "50" } ],
           "body": "",
           "retryCount": 3,
@@ -157,7 +161,7 @@ Mover vários negócios (corpo é **texto**, com variáveis):
   "options": {
     "url": "https://api.g1.datacrazy.io/api/v1/businesses/actions/move",
     "method": "POST",
-    "headers": [ { "key": "Authorization", "value": "" }, { "key": "Content-Type", "value": "application/json" } ],
+    "headers": [ { "key": "Authorization", "value": "Bearer {Chave_API|additional-field[Chave_API]}" }, { "key": "Content-Type", "value": "application/json" } ],
     "query": [],
     "body": "{\n  \"ids\": [\"{ID do negócio|businessId}\"],\n  \"destinationStageId\": \"[PREENCHER ID da etapa de destino]\"\n}",
     "retryCount": 0,
@@ -179,7 +183,7 @@ Use o Padrão Oficial (KB-03, seção 6) com o auxiliar `dc()`. Copie o auxiliar
 
 ```js
 // ##CONFIG##
-const TOKEN_DATACRAZY = ""; // Pendência: colar a chave (Configurações › Chaves de API)
+const TOKEN_DATACRAZY = await session.getAdditionalValue("Chave_API"); // parâmetro do sistema Secreto (Pendência: criar e colar a chave antes de importar)
 const BASE_DATACRAZY = "https://api.g1.datacrazy.io/api/v1";
 
 // Chama a API do Datacrazy. Lança erro com status e mensagem quando a resposta não é 2xx.
@@ -219,7 +223,7 @@ Depois do bloco, `between-condition` em `[Javascript-metricas]dados.totalGasto`,
 
 ```js
 // ##CONFIG##
-const TOKEN_DATACRAZY = ""; // Pendência
+const TOKEN_DATACRAZY = await session.getAdditionalValue("Chave_API"); // parâmetro do sistema Secreto (Pendência: criar e colar a chave antes de importar)
 const BASE_DATACRAZY = "https://api.g1.datacrazy.io/api/v1";
 // (auxiliar dc() da seção 4)
 
@@ -251,7 +255,7 @@ try {
 
 ```js
 // ##CONFIG##
-const TOKEN_DATACRAZY = ""; // Pendência
+const TOKEN_DATACRAZY = await session.getAdditionalValue("Chave_API"); // parâmetro do sistema Secreto (Pendência: criar e colar a chave antes de importar)
 const BASE_DATACRAZY = "https://api.g1.datacrazy.io/api/v1";
 // (auxiliar dc() da seção 4)
 
@@ -279,7 +283,7 @@ Evita ID fixo que muda de conta para conta (seção 2.6).
 
 ```js
 // ##CONFIG##
-const TOKEN_DATACRAZY = ""; // Pendência
+const TOKEN_DATACRAZY = await session.getAdditionalValue("Chave_API"); // parâmetro do sistema Secreto (Pendência: criar e colar a chave antes de importar)
 const BASE_DATACRAZY = "https://api.g1.datacrazy.io/api/v1";
 const PIPELINE = "Vendas";      // nome exato da pipeline
 const ETAPA = "Pós-venda";      // nome exato da etapa
@@ -337,7 +341,7 @@ Base da receita "Resumo da conversa" (seção 8) e de qualquer cálculo de tempo
 
 ```js
 // ##CONFIG##
-const TOKEN_DATACRAZY = ""; // Pendência
+const TOKEN_DATACRAZY = await session.getAdditionalValue("Chave_API"); // parâmetro do sistema Secreto (Pendência: criar e colar a chave antes de importar)
 const BASE_DATACRAZY = "https://api.g1.datacrazy.io/api/v1";
 const MAX_PAGINAS = 10; // 100 mensagens por página
 // (auxiliar dc() da seção 4)
@@ -464,12 +468,14 @@ Comentário no lead da sessão: use a ação nativa `add-lead-comment-action`.
 | PATCH | `/activities/{id}` | Atualiza | Atividade de escrita, só o que muda | Atividade |
 | DELETE | `/activities/{id}` | Exclui ⚠️ | — | 200 |
 
-Atividade de escrita: `title`, `description`, `startDate` e `endDate` (ISO UTC), `lead` `{ "id" }`, `business` `{ "id" }`, `attendant` `{ "id" }`, `activityType` `{ "id" }`, `flow` `{ "id" }` (automação vinculada), `required` (obrigatória), `linkToStage` (vincular à etapa do negócio).
+Atividade de escrita: `title`, `description`, `startDate` e `endDate` (ISO UTC), `lead` `{ "id" }`, `business` `{ "id" }`, `attendant` `{ "id" }`, `activityType` `{ "id" }`, `flow` `{ "id" }` (automação vinculada), `required` (obrigatória), `stage` `{ "id" }` (vincular à etapa do negócio).
+
+- **Vínculo com a etapa é `stage: { "id": "<etapa>" }`** (medido em 23/11/2026). `linkToStage: true`, que a doc cita, e `stageId` **não vinculam**: a atividade volta com `stage: null`. A atividade vinculada some quando o negócio sai da etapa (KB-12, Criar atividade).
 
 O exemplo da doc oficial tem três defeitos. Não copie dele:
 
 - **Data em JSON vai sem escape**: `"2025-10-09T03:00:00.000Z"`. O exemplo traz `03%3A00%3A00` — escape de query string, que dentro do corpo JSON vira data inválida.
-- **`required` e `linkToStage` são boolean**: `false` e `true`, sem aspas. O exemplo manda `"false"`, e string não vazia é verdadeira — risco de criar a atividade como obrigatória sem querer.
+- **`required` é boolean**: `false` e `true`, sem aspas (o `linkToStage` do exemplo não vincula; use `stage: { id }`). O exemplo manda `"false"`, e string não vazia é verdadeira — risco de criar a atividade como obrigatória sem querer.
 - **A resposta do exemplo está torta**: `lead` aparece como data (deveria ser objeto, como `business` ao lado), e `isCompleted` e `lossReasonId` vêm como string — inclusive `"null"`, que não é `null`. Não assuma esses tipos ao ler a resposta.
 
 ### Conversas e mensagens 🟡 (leitura ✅)
@@ -682,7 +688,7 @@ Conferir no primeiro teste e ajustar:
 
 ## 10. Erros comuns
 
-1. **Chave no JSON ou no código.** Header vazio ou `TOKEN_DATACRAZY = ""`, com Pendência.
+1. **Chave no JSON ou no código.** Leia do parâmetro Secreto `Chave_API` (`{Chave_API|additional-field[Chave_API]}` ou `session.getAdditionalValue("Chave_API")`), com a Pendência de criar o parâmetro (seção 2.2).
 2. **Base errada**: domínio interno (`crm.g1`, `messaging.g1`, `accounts.g1`) ou falta de `/api/v1`. Ver KB-08.
 3. **API para o que o nativo faz** (criar o lead da sessão, adicionar tag, mover o negócio da sessão).
 4. **Chamada em todo disparo de gatilho de alto volume**: estoura 60/min (20/min em conversas). Filtre antes.

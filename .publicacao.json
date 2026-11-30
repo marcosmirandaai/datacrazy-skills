@@ -1,14 +1,14 @@
 {
   "datacrazy-automacoes": {
-    "versao": "1.0.2",
-    "hash": "6a60b9cc0ffd44bd"
+    "versao": "1.0.3",
+    "hash": "fab0757f3479ca6f"
   },
   "datacrazy-api": {
     "versao": "1.0.2",
     "hash": "7f283affb83e9b5b"
   },
   "datacrazy-dashboards": {
-    "versao": "1.0.2",
-    "hash": "7e737ded977cc79d"
+    "versao": "1.0.3",
+    "hash": "f806aea2b15ccb3e"
   }
 }

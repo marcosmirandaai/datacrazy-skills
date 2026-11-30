@@ -53,7 +53,7 @@ Níveis ✅ 🟡 ⚠️ ⛔: ver KB-10.
 |---|---|---|---|
 | `url` | Url da requisição | texto com variáveis | Monte IDs no caminho: `/pedidos/{id\|[webhook]data.id}`. |
 | `method` | Método | `GET` · `POST` · `PUT` · `PATCH` · `DELETE` (JSON: `POST`; arquivo: `GET`) | `GET` consulta. `POST` cria ou envia. `PUT`/`PATCH` atualiza. `DELETE` remove. Nos modelos: 42 GET, 6 POST. |
-| `headers[]` | Cabeçalho | `{ "key", "value" }` | `Content-Type: application/json` em POST/PUT/PATCH. `Authorization: Bearer …` com valor **vazio** (Pendência) ou vindo de variável. |
+| `headers[]` | Cabeçalho | `{ "key", "value" }` | `Content-Type: application/json` em POST/PUT/PATCH. `Authorization: Bearer {Chave_API|additional-field[Chave_API]}` vindo de parâmetro Secreto (seção 5); sem parâmetro, valor **vazio** com Pendência. |
 | `query[]` | Parâmetros | `{ "key", "value" }` | Filtros e paginação (`pagina`, `limite`, `fields`). Prefira aqui a concatenar na URL. |
 | `body` | Corpo | **texto** com o JSON e variáveis | Só em POST/PUT/PATCH. Para mandar um objeto montado por JavaScript: `"${[Javascript-1]dados}"`. |
 | `retryCount` | Quantidade de retentativas (Configurações avançadas) | `0` | `3` para APIs instáveis ou com limite de taxa (ERP, Bling). `0` para POST que **não pode** duplicar (criar pedido, cobrar). |
@@ -83,11 +83,11 @@ Níveis ✅ 🟡 ⚠️ ⛔: ver KB-10.
 
 ## 5. Autenticação e segredos
 
-- **Nunca** escreva tokens, chaves ou senhas no JSON gerado nem no chat. Deixe `value: ""` e registre a Pendência "colar o token no cabeçalho Authorization".
+- **Nunca** escreva tokens, chaves ou senhas no JSON gerado nem no chat. Prefira o token num parâmetro Secreto (primeiro padrão abaixo; para a chave do próprio Datacrazy é o padrão, KB-07, seção 2.2). Sem parâmetro, deixe `value: ""` e registre a Pendência "colar o token no cabeçalho Authorization".
 - Padrões vistos nos modelos para não espalhar token:
-  - **Token em parâmetro do sistema Secreto**: `Bearer {Chave_API|additional-field[Chave_API]}`. Troca num lugar só, e o valor não aparece na inspeção da sessão nem no MCP (KB-03, seção 4.2). Pendência: "criar o parâmetro Secreto Chave_API e colar o token". Os modelos antigos guardam em campo adicional comum, que expõe o valor.
+  - **Token em parâmetro do sistema Secreto**: `Bearer {Chave_API|additional-field[Chave_API]}`. Troca num lugar só, e o valor não aparece na inspeção da sessão nem no MCP (KB-03, seção 4.2). Pendência, antes de importar: "criar o parâmetro Secreto Chave_API e colar o token" (KB-07, seção 2.2). Os modelos antigos guardam em campo adicional comum, que expõe o valor.
   - **Bloco de token antes**: API `get-token` (ex.: Apps Script que renova OAuth do Bling) → chamadas seguintes com `Bearer {access_token|[get-token]access_token}`. Tokens que expiram ficam sempre válidos.
-- API do Datacrazy: `https://api.g1.datacrazy.io/api/v1/...`, com a chave da conta (Pendência). Endpoints, filtros, limites e exemplos no **KB-07**. Rotas internas do CRM (métricas, execução de fluxo, conversas em lote) no **KB-08**, sempre pelo endereço público.
+- API do Datacrazy: `https://api.g1.datacrazy.io/api/v1/...`, com a chave da conta lida do parâmetro Secreto `Chave_API` (KB-07, seção 2.2). Endpoints, filtros, limites e exemplos no **KB-07**. Rotas internas do CRM (métricas, execução de fluxo, conversas em lote) no **KB-08**, sempre pelo endereço público.
 
 ---
 

@@ -117,26 +117,29 @@ O **nome** do campo adicional é o que liga ao `additional-field[Nome]` das vari
 A tela Configurações › Campos adicionais ganhou tipos e opções novas. O registro da conta segue este modelo (lido do código do editor):
 
 - **`entity`**: `lead` (Lead Pessoa), `lead_company` (Lead Empresa), `business` (Negócio) e `company` (**Parâmetros do sistema**, o antigo campo da empresa, numa tela própria).
-- **`entityKinds`**: `["PERSON"]`, `["COMPANY"]` ou os dois, quando o campo de Lead Pessoa tem "Mostrar também em Lead Empresa".
+- **`entityKinds`** (só em `entity: "lead"`): `["PERSON"]` (padrão) ou `["PERSON","COMPANY"]` quando o campo tem "Mostrar também em Lead Empresa". Mandar `["COMPANY"]` sozinho grava os dois (medido em 25/11/2026). A aba Lead (Empresa) mostra os campos `lead_company` e os de `lead` com `COMPANY` (KB-08, seção 5.1.2).
 - **`type`** e **`additionalConfigs`**:
 
 | Tela | `type` | `additionalConfigs` |
 |---|---|---|
-| Texto | `string` | `format` (`cpf`, `cnpj`, `cep`, `mobile`, `landline`) ou `regexCustom` (máscara `0` = dígito, `A` = letra, ex. `AAA-0000`), `minLength`, `maxLength` (padrão 512), `rows` (altura, até 6) |
+| Texto | `string` | `format` (`cpf`, `cnpj`, `cep`, `mobile`, `landline`) ou `regexCustom` (máscara `0` = dígito, `A` = letra, ex. `AAA-0000`), `minLength`, `maxLength` (**máximo 512**), `rows` (altura, até 6) |
 | Número | `number` | `subtype`: `int` (padrão), `dec`, `pct`; `minValue`, `maxValue` |
-| Número › Financeiro | `currency` | `minValue`, `maxValue` (a tela antiga chamava de "Moeda") |
+| Número › Financeiro | `currency` | `subtype: "fin"`, `minValue`, `maxValue` (a tela antiga chamava de "Moeda") |
 | Data | `date` | `subtype`: `date`, `time` ou `datetime`; `format` (`DD/MM/YYYY`, `YYYY-MM-DD`, `DD.MM.YYYY`, `HH:mm:ss`, `HH:mm`, `hh:mm A`, `DD/MM/YYYY HH:mm`, `DD/MM/YYYY HH:mm:ss`, `YYYY-MM-DD HH:mm:ss` ou personalizado) |
 | Booleano | `boolean` | — |
-| Lista | `options` | `mode`: `single` ou `multiple`; opções em `options[]` com `label` e `color` |
+| Lista | `options` | `mode`: `single` (padrão) ou **`multi`** (não `multiple`); opções em `options[]` com `label` e `color` |
 | Avaliação | `rating` | `max`: 1 a 10 estrelas (padrão 5) |
 
 - Em todos os tipos, aba Avançado: `tip` (dica ⓘ ao lado do campo), `validationRegex` (prontos: e-mail, URL, telefone, cartão de crédito, ou expressão própria) e `validationErrorMessage`.
 - Fora do `additionalConfigs`: `group` (os grupos organizam a tela), `indexed` (indexa valores de 8 a 40 caracteres), `alwaysVisible` e `showInProfile` (aparece também na aba Perfil do lead).
-- Campos antigos podem vir como `datetime` ou `time` no `type`.
+- Campos antigos podem vir como `datetime` ou `time` no `type`. Nos **Parâmetros do sistema** a tela grava assim até hoje: Data e hora = `datetime`, Hora = `time` (sem `subtype`).
+- **O nome é único na conta inteira**, sem diferenciar maiúsculas: um campo de negócio não pode ter o nome de um campo de lead nem de um parâmetro (`additional-field-name-already-exists`, medido em 25/11/2026). Por isso a variável `additional-field[Nome]` leva só o nome.
+- **Campo com valor gravado trava**: o `type` não muda (`additional-field-type-locked`), nem `subtype`, `mode` (single/multi) e `max` da avaliação (`additional-field-config-locked`). Formato, limites, regex e opções continuam editáveis (pela API, opções só mudam com `type: "options"` no corpo do PUT; KB-08, seção 5.1.2). Vale para campo de lead, de negócio e para parâmetro (medido em 25/11/2026; KB-08, seção 5.1.2).
 - **Mudar o tipo ou a validação** de um campo usado em automações mostra um aviso com a lista dos fluxos.
+- O servidor **não valida** `type` nem `entity` na criação: aceita tipo inventado e entidade inexistente e grava um campo que a tela não sabe mostrar. Use só os valores da tabela acima; o validador acusa erro.
 - ❓ O `data.additionalFields` da exportação de fluxo ainda não foi medido com essas chaves novas nem com `entity: "company"`. Declare como no exemplo acima (`type`, `entity`, `isPublic`, `options`) e confira na prévia do import.
 
-**Parâmetros do sistema** (Configurações › Parâmetros do sistema, só administrador): nome com até 26 caracteres (letras, números, espaço, `_` e `-`), descrição com até 64 e um valor. Tipos: Texto, Número, Data, Data e hora, Hora, Booleano e **Secreto**. A tela importa e exporta os parâmetros em JSON. No fluxo, leia e grave como campo adicional (KB-03, seção 4.1). Token vai em parâmetro Secreto (KB-03, seção 4.2).
+**Parâmetros do sistema** (Configurações › Parâmetros do sistema, só administrador): nome com até 26 caracteres (letras, números, espaço, `_` e `-`), descrição com até 64 e um valor. Tipos: Texto, Número, Data, Data e hora, Hora, Booleano, **Lista** e **Secreto**. A tela importa e exporta os parâmetros em JSON. No fluxo, leia e grave como campo adicional (KB-03, seção 4.1). Token vai em parâmetro Secreto (KB-03, seção 4.2).
 
 > Quando o cliente já tem a pipeline, a tag ou o campo, peça o **nome exato** e declare com esse nome. A prévia do import mostra os registros por categoria para revisão antes de confirmar.
 
@@ -334,7 +337,7 @@ Percorra antes de entregar. Nenhum item pode falhar.
 - [ ] Campos de caminho puro sem `{ }` e campos interpolados com `{Rótulo|caminho}` (KB-03, seção 2).
 
 **Segurança**
-- [ ] Headers `Authorization`, tokens e senhas vazios.
+- [ ] Nenhum token, chave ou senha escrito: `Authorization` e tokens vêm de parâmetro Secreto (`{Chave_API|additional-field[Chave_API]}`, `session.getAdditionalValue`) ou ficam vazios, sempre com Pendência.
 - [ ] Nenhuma ação destrutiva sem pedido explícito.
 
 ## 9. Exemplo completo e válido

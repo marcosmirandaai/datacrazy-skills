@@ -130,6 +130,18 @@ esta mesma resposta.
   cabeçalho, então sessão não cai ali por acidente) e avisa a quem deu cada lead em
   `/api/atendimento/avisos/…` com outra chave, de escrita (`ATENDIMENTO_AVISOS_TOKEN`): um "não
   atendido" pode tirar alguém da fila. Contrato em `docs/crm/AVISOS-DA-DISTRIBUICAO.md`.
+- **Modelo novo, opcional (24/11/2026, PR #84):** as supervisoras não acharam a distribuição sozinhas
+  (3º de 4 cartões fechados; percentual só por assistente de 5 telas, com conta à mão). Botão
+  "Experimentar o modelo novo" só para a supervisão, padrão = modelo atual, escolha em localStorage
+  `atendimento-modelo:<userId>`. Modelo novo = abas (Plantão, Distribuição, Rotinas, IA, Follow-ups)
+  com frase de para que serve, atalhos "Distribuição: … ›" / "IA: … ›" por área, guia de 3 passos.
+  Os blocos não mudam de lugar: cada um tem `data-aba-de` e o CSS mostra a aba aberta. Distribuição:
+  "Todos recebem igual" × "Cada pessoa com uma parte", reajuste proporcional com maiores restos (soma
+  sempre 100, cadeado), próximos 10 leads pela regra de `escolherAtendente`/`tratarSorteio` (estimativa).
+  Grava pelo mesmo `POST /api/atendimento/distribuicao` com o mesmo corpo do assistente
+  (`corpoDoAssistente` = `corpoDaRegra`, provado em 15 regras). Funções puras em
+  `public/distribuicao-modelo.js`, testes em `testar-distribuicao-modelo` (82). Lição: protótipo
+  funcional (artifact) antes de mexer no painel acertou o desenho com o usuário em 3 rodadas.
 
 ## Decisões e porquês
 

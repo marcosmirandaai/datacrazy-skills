@@ -96,6 +96,8 @@ Sem negócio na sessão, a ação cai na saída de erro (`flow-business-not-foun
 
 - **Use**: status de pedido ("Aguardando pagamento" → "Pago" → "Enviado"), avanço de qualificação, "Parou de responder", transferência entre funis (comercial → pós-venda).
 - Mover para outra pipeline **leva o mesmo negócio**. Para manter o original onde está, use **Duplicar**.
+- **Campo obrigatório por etapa** ("Configurações de etapa → Condicionais", no menu ⋮ da pipeline) pode **barrar** a mudança: regra de **saída** da etapa de origem ou de **entrada** na de destino que exige campo preenchido (por exemplo, "Valor" para sair de Lead novo). Medido pela API em 20/11/2026: a rota de mover devolve `201` com `blocked: 1` e o `errorCode` `business-stage-transition-blocked`, sem erro HTTP; preenchido o campo (inclusive pela API, antes do mover), o negócio passa. **No bloco, medido em 20/11/2026**: o negócio barrado fica na etapa, o bloco segue o `errorNextBlockId` e **as ações seguintes do mesmo bloco não rodam**; com os campos preenchidos, move e segue o `nextBlockId`. A regra de saída da etapa de origem vale também quando o destino é etapa de **outra pipeline**. A `errorMessage` da regra não aparece no histórico do lead. Ao montar um Mover, pergunte se as etapas de origem e de destino têm condicionais, **preencha antes** os campos que elas exigem (Mapeamento de campo) e **ligue o `errorNextBlockId`** a uma notificação ao gestor. As regras são lidas e gravadas por `GET`/`PUT /crm/stage-config/pipeline/{id}` (KB-08, seção 5.1). O mesmo vale para **Criar negócio** numa etapa com regra de entrada (`business-stage-entry-blocked`).
+- **Regra de SAÍDA (`EXIT`) barra qualquer destino, inclusive etapa de outro funil** (medido em 25/11/2026). Ela quebra automações que tiram o negócio da etapa antes de o vendedor preencher os campos: troca de funil pelo "Tipo de venda", Ganho → Pós-venda, "Parou de responder". Quando uma automação move a partir de uma etapa, **prefira regras de ENTRADA (`ENTRY`) nas etapas seguintes do próprio funil**, com os mesmos campos (se a etapa já tem regra de entrada, some as condições na mesma regra, `operator: "AND"`), e roteie a troca de funil pela etapa atual: da 1ª etapa para a 1ª etapa do outro funil (sem regra de entrada, passa); das outras etapas para a etapa equivalente do outro funil (campos já preenchidos, passa). A exigência continua valendo: mover para uma etapa com regra de entrada sem os campos devolve `blocked`. Medido na troca de funil Padrão ↔ Sob medida, com leads fictícios: Lead novo → Lead novo sem campos ✔; Qualificação → Qualificação com campos ✔; Lead novo → Qualificação sem campos, barrado ✔.
 
 ### Duplicar o negócio — `clone-business-action` ✅
 
@@ -202,27 +204,40 @@ IDs de lista não entram em `data.*` do import: use `listName` ou registre a Pen
 
 ### Distribuidor de atendentes — `change-attendant-action` 🟡
 
-"Distribui o fluxo entre múltiplos atendentes com saídas individuais." Item novo, visto numa cópia do editor em 05/10/2026; ainda sem exportação.
+"Distribui o fluxo entre múltiplos atendentes com saídas individuais." Item novo, visto numa cópia do editor em 05/10/2026. O formato de `attendants` e das saídas foi lido no código do editor e **gravado pela API** em 20/11/2026 (PATCH da versão aceito, editor abriu com cada saída ligada).
 
 ```json
-{"name":"change-attendant-action","group":"lead","options":{"attendants":[],"assignToLead":true,"assignToBusiness":true,"assignToConversation":true,"onlyOnline":true,"noAttendantNextBlockId":"uuid-nenhum-atendente","type":"current-conversation","instanceId":"","retryCount":3,"retryIntervalSeconds":60}}
+{"name":"change-attendant-action","group":"lead","options":{"attendants":[{"id":"uuid-novo-do-item","attendantId":"id-de-GET-/crm/attendants","userId":"userId-do-mesmo-atendente","name":"Ana","nextBlockId":"uuid-bloco-da-ana"},{"id":"uuid-novo-do-item-2","attendantId":"id-de-GET-/crm/attendants","userId":"userId-do-mesmo-atendente","name":"Bruno","nextBlockId":"uuid-bloco-do-bruno"}],"assignToLead":true,"assignToBusiness":true,"assignToConversation":true,"onlyOnline":true,"noAttendantNextBlockId":"uuid-nenhum-atendente","type":"current-conversation","instanceId":"","retryCount":3,"retryIntervalSeconds":60}}
 ```
 
 | Opção | Na interface | Valores (padrão do editor) | Como usar |
 |---|---|---|---|
-| `attendants` | "Atendentes" ("Adicionar atendente") | lista (`[]`) | Um atendente por item, cada um com a própria saída. O formato do item ainda não apareceu: gere `[]` e registre a Pendência "adicionar os atendentes e ligar a saída de cada um". Atendentes são IDs da conta, como em todo o projeto. |
+| `attendants` | "Atendentes" ("Adicionar atendente") | lista de `{ id, attendantId, userId, name, nextBlockId }` | Um item por atendente, cada um com a própria saída. `id` é um **UUID novo do item** (não o do atendente; não repita entre itens nem com IDs de blocos). `attendantId` e `userId` vêm do **mesmo** registro de `GET /crm/attendants` (`id` e `userId`), `name` é o nome mostrado e `nextBlockId` é o bloco da saída daquele atendente (`""` = sem saída). Sem os IDs da conta, gere `[]` e registre a Pendência "adicionar os atendentes e ligar a saída de cada um". |
 | `assignToLead` | "Atribuir atendente ao lead" | `true` | Dono da carteira do lead. |
 | `assignToBusiness` | "Atribuir atendente ao negócio" | `true` | Vendedor do negócio da sessão. |
 | `assignToConversation` | "Atribuir atendente à conversa" | `true` | Quem atende a conversa. |
-| `onlyOnline` | "Apenas atendentes online" | `false` | `true` para distribuir só entre quem está com o sistema aberto e mexeu nele no último minuto e meio, aproximadamente. Aba aberta e parada não conta. |
+| `onlyOnline` | "Apenas atendentes online" | `false` | `true` para distribuir só entre quem está **com o status Online** e mexeu no sistema no último minuto e meio, aproximadamente (as duas coisas juntas, medido em 25/11/2026). Aba aberta e parada não conta, nem o status Ausente (medido); pelo texto do menu, Ocupado e Offline também não recebem. |
 | `retryCount` | "Tentativas quando não houver atendente online" | `3`, máximo 10 | Quantas vezes tenta de novo antes de seguir por "Nenhum atendente disponível". `0` segue direto. |
 | `retryIntervalSeconds` | "Intervalo entre tentativas (segundos)" | `60` | Com `retryCount` 3 e 60 s, espera cerca de 3 minutos antes de desistir. |
 | `noAttendantNextBlockId` | Saída "Nenhum atendente disponível" | UUID | **Ligue sempre que usar `onlyOnline`**: fila, mensagem ao lead ou notificação ao gestor. |
 | `type` / `instanceId` | "Tipo de conversa" / "Instância" | `"current-conversation"` / `""` | Mesma escolha de conversa das ações de conversa (seção 5). |
 
-- **Saídas**: uma por atendente e a "Nenhum atendente disponível". O bloco de Ações mantém `nextBlockId` e `errorNextBlockId`; como eles convivem com as saídas por atendente ainda não foi confirmado.
+- **Saídas**: uma por atendente, no handle `<blocoId>-<stepId>-attendant-<item.id>`, com destino em `attendants[i].nextBlockId`; e "Nenhum atendente disponível", no handle `<blocoId>-<stepId>-no-attendant`, com destino em `noAttendantNextBlockId`. No JSON basta preencher esses campos: o editor desenha as ligações. Quando todos vão para o mesmo bloco, pode repetir o mesmo `nextBlockId` em todos os itens. O bloco de Ações mantém `nextBlockId` e `errorNextBlockId`; como eles convivem com as saídas por atendente ainda não foi confirmado.
 - **Padrão antigo**: Randomizador + Transferir atendente ao negócio e da conversa (KB-15) faz o mesmo em vários blocos. O Distribuidor junta a escolha, a atribuição e o caso "ninguém online" num item só.
+- **O Distribuidor é a única ação do bloco** (medido em 23/11/2026): o salvamento da versão com ele junto de outras ações responde `400` `change-attendant-action-must-be-exclusive` ("change-attendant-action must be the only action in its block"). Avisos, tags e comentários vão num bloco de Ações **antes** (ou depois, pelas saídas), e o Distribuidor fica num bloco só dele.
 - Ainda não se sabe como ele escolhe o atendente, se por sorteio ou por rodízio. Confirme no CRM antes de prometer divisão igual.
+- **Status de disponibilidade** (novo em nov/2026): cada usuário escolhe no menu do próprio perfil (canto inferior esquerdo → Status) entre **Online**, **Ausente**, **Ocupado** e **Offline**. O rodapé do menu diz: "Somente atendentes Online recebem novas conversas por automações e transferências". O status é **manual e fica salvo**: o padrão é Online, e `GET /crm/attendants` mostrou `online` até para quem não abria o CRM (não muda sozinho ao sair). Medido em 25/11/2026, com lead fictício, Distribuidor com um atendente só, `onlyOnline: true` e `retryCount: 0`:
+
+  | Status | Usou o CRM no último ~1,5 min? | Resultado |
+  |---|---|---|
+  | Online | sim | distribuído |
+  | Ausente | sim | "Nenhum atendente disponível" (histórico do lead: `No attendant online to assign`) |
+  | Online | não | "Nenhum atendente disponível" |
+
+  Consequências:
+  - **Treine a equipe** a trocar o status ao sair (almoço, reunião, fim do expediente) e a voltar para Online. O status sozinho não basta, porque a presença também conta, mas é o que o vendedor controla.
+  - **Nenhum bloco muda o status**: não há ação nem condição de status no editor.
+  - **Transferência para um dono certo:** quando a conversa tem de ir para alguém fixo, como o dono da carteira, use o Distribuidor só com essa pessoa, com `onlyOnline: true` e a saída "Nenhum atendente disponível" ligada a aviso + espera + nova tentativa. A transferência direta também segue a regra do Online, segundo o texto do menu, e ainda não foi medida.
 
 ---
 
@@ -357,7 +372,7 @@ O caminho depois de `[fonte]` é avaliado com a biblioteca `jsonpath` (dchester)
 | `priority` | Prioridade | Escolha na interface. Deixe fora do JSON ou registre Pendência. |
 | `attendantId` | "Atendente responsável. Deixe em branco para vincular o atendente do negócio ou do lead" | `""` na maioria dos casos: a tarefa vai para o dono. |
 | `hasBusiness` | "Adicionar negócio da sessão?" | `true` quando há negócio: a atividade aparece no card. |
-| `belongsToStage` | "Vincular atividade a etapa do negócio?" | `true` para tarefas típicas daquela etapa. |
+| `belongsToStage` | "Vincular atividade a etapa do negócio?" | `true` para tarefas típicas daquela etapa. A atividade vinculada **some quando o negócio sai da etapa** (é o "cancelar tarefa na mudança de etapa" nativo; medido pela API em 23/11/2026, ver abaixo). Use para cadência que deve parar quando o negócio avança; `false` para o que precisa continuar valendo depois. |
 | `required` | "O negócio só pode ser movido de estágio caso a atividade seja concluída" | `true` para passos obrigatórios do processo (checklist de venda). |
 | `durationMs` | Duração da atividade | Milissegundos: 30 min = `1800000`, 1 h = `3600000`. |
 | `creationDelayMs` | "Criar atividade a partir do dia e hora e minutos informados" | Milissegundos até a atividade ser criada: 1 dia = `86400000`, 7 dias = `604800000`. `0` = agora. |
@@ -366,6 +381,8 @@ O caminho depois de `[fonte]` é avaliado com a biblioteca `jsonpath` (dchester)
 
 - **Use**: cadência humana (dia 1 ligar, dia 3 WhatsApp, dia 7 última tentativa, com vários `creationDelayMs`); follow-up agendado quando o lead diz "me chama amanhã"; checklist obrigatório por etapa.
 - Nos modelos "leads inativos": uma atividade por faixa de horário, no mesmo bloco de "Adicionar tags" ("Chamar pela manhã/tarde").
+- **Atividade vinculada à etapa some na mudança de etapa** (medido em 23/11/2026 pela API, conta de teste, dados fictícios): atividade criada com `stage: { id }` (KB-07) e negócio movido de etapa → 8 s depois ela não aparecia mais em `/leads/{id}/activities` nem na busca de `/activities`; as não vinculadas do mesmo lead continuaram abertas. **No bloco, medido em 23/11/2026**: `belongsToStage: true` com `creationDelayMs: 0` grava a atividade com a etapa atual do negócio; movido o negócio, a tarefa sumiu em ~10 s. Com `attendantId: ""` e negócio sem dono, a atividade nasce sem responsável. Ainda não medido: `creationDelayMs > 0` quando o negócio sai antes da criação, e o responsável quando o negócio tem dono.
+- **Cadência que para na mudança de etapa** (padrão medido): `belongsToStage: true` em **toda** tarefa e, depois de **cada** Espera, a condição "Negócio está na etapa" antes de criar a próxima. Assim a tarefa aberta some ao mudar de etapa e as seguintes não nascem. Quando o mesmo fluxo atende várias etapas (gatilho em mais de uma), o primeiro bloco depois do gatilho roteia pela etapa em que o negócio entrou e cada ramo confere a própria etapa, para não duplicar tarefas quando o negócio passa por várias.
 
 ---
 
@@ -394,3 +411,7 @@ O caminho depois de `[fonte]` é avaliado com a biblioteca `jsonpath` (dchester)
 9. **Ferramenta MCP com caminho sem "Retornar resultado da tool"**: quando a execução quebra, o agente recebe os parâmetros Texto lidos no fluxo com o valor real.
 10. **`${[fonte]}` sem caminho** no resultado da tool: quebra a execução. Lista na raiz pede o JavaScript mínimo (KB-04, seção 13).
 11. **Distribuidor com "Apenas atendentes online" e sem a saída "Nenhum atendente disponível"**: quem chega sem ninguém online fica parado.
+12. **Distribuidor com o `id` do item igual ao `attendantId`**, ou `attendantId` e `userId` de atendentes diferentes: o `id` do item é um UUID novo; os outros dois vêm do mesmo registro de `/crm/attendants`.
+13. **Mover negócio sem saída de erro numa pipeline com campo obrigatório por etapa**: o negócio não muda de etapa e o fluxo não avisa ninguém.
+14. **Distribuidor junto de outras ações no mesmo bloco**: o CRM recusa salvar (`change-attendant-action-must-be-exclusive`). Separe em dois blocos.
+15. **Atividade vinculada à etapa para algo que precisa sobreviver à mudança de etapa**: ela some quando o negócio sai da etapa.

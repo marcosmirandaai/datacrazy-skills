@@ -18,6 +18,7 @@ disparo) · Atualizado em 05/11/2026
 |---|---|---|---|
 | Leads | `COUNT(*)` de negócios no recorte | telefones únicos (`COUNT(DISTINCT telefone)`) | `--s1` |
 | Matrículas | etapa = `'Matrícula Realizada'` | % de conversão | `--ok` |
+| Matrículas por pessoa (prévia, PR de 23/11/2026) | pessoas (`COALESCE(lead_id, 'n:'‖id)`) na etapa **ou** com sinal-modelo em `matricula_conversas` com `sinal_em >= criado_em` (`src/api/matricula-por-pessoa.js`) | "X na etapa · Y só na conversa" + por equipe | `--ok` |
 | 1ª resposta (mediana) | mediana | p90 | `--s2` |
 | Dentro da meta (15 min) | `tempo_primeira_resposta ≤ 15/60` | N acima de 45 min · N respondidos | `--s2` |
 | Sem resposta | `status_conversa = 'Aguardando'` | — | `--alert` |
@@ -108,11 +109,19 @@ Logo abaixo dos KPIs; some quando a Equipe escolhida não é a IA (a API devolve
 - Base B: rosca e minigráfico leem a cor na hora de desenhar — não trocam ao alternar o tema até o
   próximo redesenho (as colunas usam classe e acompanham).
 
+## Decisões (matrícula por pessoa)
+
+- 23/11/2026 (Base A) — A etapa erra nos dois sentidos: semana 16–22/11 comercial, 176 negócios na etapa = 143
+  pessoas (duplicata +23%), e 262 pessoas na etapa ou confirmadas na conversa (o consultor confirma e deixa em
+  "Novo Lead"; a Triagem Suporte arrasta para o suporte). A prévia roda ao lado da oficial até o time
+  conferir. Sinais frouxos (`foi-feita`, `feita-a-sua`) ficam fora: casavam pergunta em 11 de 18.
+
 ## Testes e verificação
 
 - Base A: `testar-permissoes` (escopo por papel, facetas, CSV recortado), `testar-inconsistencias`,
   `testar-planilha` (xlsx: ZIP, CRC, datas no fuso, paridade com o CSV), `testar-auditoria`
-  (registro da exportação), `testar-telas` (matriz por papel, contra o harness).
+  (registro da exportação), `testar-telas` (matriz por papel, contra o harness),
+  `testar-matricula-por-pessoa` (prévia) e o bloco "matrícula por pessoa" do `testar-postgres`.
 - Base B: detector de transbordo em 5 larguras.
 
 ## Arquivos

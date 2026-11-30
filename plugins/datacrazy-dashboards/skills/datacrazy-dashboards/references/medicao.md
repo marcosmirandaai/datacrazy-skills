@@ -33,6 +33,7 @@ errado na tela; a data e a medida estão junto para saber de onde vieram.
 | Taxa | Numerador | Denominador | Por quê |
 |---|---|---|---|
 | Conversão (Base A) | negócios em "Matrícula Realizada" | negócios no recorte | — |
+| Matrícula por pessoa (Base A, prévia 23/11/2026) | pessoas na etapa **ou** com a confirmação-modelo na conversa depois de o negócio nascer | — (contagem) | negócio conta a mesma pessoa 2–4 vezes e perde quem o consultor não moveu de etapa: 143 pessoas × 176 negócios × 262 confirmadas (16–22/11) |
 | Resposta ao disparo | responderam | **conversas medidas** (gatilho deste disparo na janela) | "0 de 53" quando só 5 foram medidos afirma mais do que se sabe |
 | Leitura | lidos | entregues | quem desliga a confirmação de leitura não aparece como lido |
 | Matrícula do disparo | matricularam na janela | enviados (concluídos) | quem ficou "não iniciado" nunca viu a mensagem |

@@ -353,7 +353,19 @@ function validarAutomacao(doc, opcoes) {
     regId(p.id, "pipeline " + p.name); decl.pipeline[p.id] = 1;
     (p.stages || []).forEach(function (s) { regId(s.id, "etapa " + s.name); decl.stage[s.id] = 1; });
   });
-  (d.additionalFields || []).forEach(function (f) { regId(f.id, "campo " + f.name); decl.field[f.id] = 1; decl.fieldName[f.name] = 1; });
+  var TIPOS_CAMPO = " string number currency date datetime time boolean options rating ", ENT_CAMPO = " lead lead_company business company ", nomesCampo = {};
+  (d.additionalFields || []).forEach(function (f) {
+    regId(f.id, "campo " + f.name); decl.field[f.id] = 1; decl.fieldName[f.name] = 1;
+    var q = "data.additionalFields «" + (f.name || f.id) + "»";
+    if (f.type && TIPOS_CAMPO.indexOf(" " + f.type + " ") < 0) erros.push(q + ": type \"" + f.type + "\" não existe (string, number, currency, date, datetime, time, boolean, options, rating; KB-01, seção 3).");
+    if (f.entity && ENT_CAMPO.indexOf(" " + f.entity + " ") < 0) erros.push(q + ": entity \"" + f.entity + "\" não existe (lead, lead_company, business, company).");
+    if (typeof f.name === "string") { var nk = f.name.trim().toLowerCase(); if (!nk) erros.push(q + ": nome vazio."); else if (nomesCampo[nk]) erros.push(q + ": nome repetido (sem diferenciar maiúsculas) — o nome do campo é único na conta, entre lead, negócio e parâmetros (KB-08, seção 5.1.2)."); nomesCampo[nk] = 1; }
+    var cf = f.additionalConfigs || {};
+    if (f.type === "options" && cf.mode && cf.mode !== "single" && cf.mode !== "multi") erros.push(q + ": additionalConfigs.mode \"" + cf.mode + "\" — use \"single\" ou \"multi\".");
+    if (f.type === "options" && Array.isArray(f.options) && !f.options.length) avisos.push(q + ": lista sem opções — nenhum valor será aceito.");
+    if (cf.maxLength !== undefined && Number(cf.maxLength) > 512) erros.push(q + ": maxLength acima de 512 (o CRM recusa).");
+    if (f.type === "rating" && cf.max !== undefined && !(Number(cf.max) >= 1 && Number(cf.max) <= 10)) avisos.push(q + ": avaliação com max fora de 1 a 10 (a tela só oferece 1 a 10).");
+  });
   (d.departments || []).forEach(function (x) { regId(x.id, "departamento " + x.name, "objectid"); decl.dept[x.id] = 1; });
   (d.businessLossReasons || []).forEach(function (x) { regId(x.id, "motivo de perda " + x.name); decl.loss[x.id] = 1; });
   (d.workingHours || []).forEach(function (x) { regId(x.id, "horário " + x.name, "objectid"); decl.wh[x.id] = 1; });
@@ -437,9 +449,11 @@ function validarAutomacao(doc, opcoes) {
       }
       if (b.type === "javascript" && typeof o.javascriptCode !== "string") erros.push(onde + ": javascriptCode ausente.");
       if (b.type === "javascript" && typeof o.javascriptCode === "string") {
-        if (/Bearer\s+[A-Za-z0-9._\-]{20,}/.test(o.javascriptCode)) erros.push(onde + ": token escrito no código — deixe a constante vazia (Pendência).");
+        if (/Bearer\s+[A-Za-z0-9._\-]{20,}/.test(o.javascriptCode)) erros.push(onde + ": token escrito no código — leia do parâmetro Secreto (session.getAdditionalValue(\"Chave_API\")) ou deixe a constante vazia (Pendência).");
         if (/datacrazy\.io/i.test(o.javascriptCode)) {
-          if (/TOKEN_DATACRAZY\s*=\s*""/.test(o.javascriptCode)) pendencias.push(onde + ": colar a chave da API do Datacrazy na constante TOKEN_DATACRAZY do código.");
+          if (/TOKEN_DATACRAZY\s*=\s*""/.test(o.javascriptCode)) pendencias.push(onde + ": colar a chave da API do Datacrazy na constante TOKEN_DATACRAZY do código (prefira ler do parâmetro Secreto Chave_API, KB-07, seção 2.2).");
+          var parChave = /TOKEN_DATACRAZY\s*=\s*await\s+session\.getAdditionalValue\(\s*["'`]([^"'`]+)["'`]\s*\)/.exec(o.javascriptCode);
+          if (parChave) pendencias.push(onde + ": criar na tela o parâmetro do sistema Secreto " + parChave[1] + " e colar a chave da API do Datacrazy, antes de importar (declarado só no arquivo, o parâmetro pode nascer Texto, que não vira Secreto; não medido).");
           (o.javascriptCode.match(/https?:\/\/[a-z0-9.\-]*datacrazy\.io[^\s"'`)]*/gi) || []).forEach(function (url) {
             var probJs = problemaUrlDatacrazy(url);
             if (probJs) (probJs[0] === "erro" ? erros : avisos).push(onde + ": código usa " + probJs[1]);
@@ -550,10 +564,18 @@ function validarAutomacao(doc, opcoes) {
           if (p.mode === "cron" && !p.cronExpression) erros.push(w + ': modo cron sem "cronExpression".');
         }
         if (it.name === "change-attendant-action") {
+          if (itens.length > 1) erros.push(w + ": o Distribuidor precisa ser a única ação do bloco (o CRM recusa: change-attendant-action-must-be-exclusive). Ponha as outras ações em outro bloco.");
           var tentativas = p.retryCount === undefined ? 0 : Number(p.retryCount);
           if (!(tentativas >= 0 && tentativas <= 10)) erros.push(w + ": retryCount precisa estar entre 0 e 10 (limite do editor).");
           if (!Array.isArray(p.attendants) || !p.attendants.length) pendencias.push(w + ": adicionar os atendentes e ligar a saída de cada um na interface.");
-          else pendencias.push(w + ": conferir no CRM os atendentes e a saída de cada um (formato ainda não visto numa exportação).");
+          else p.attendants.forEach(function (x, k) {
+            var wa = w + ", atendente " + (k + 1);
+            if (!x || typeof x !== "object") { erros.push(wa + ": cada item de attendants é um objeto { id, attendantId, userId, name, nextBlockId }."); return; }
+            if (!x.id) erros.push(wa + ": falta o id do item (UUID novo, diferente do attendantId).");
+            if (!x.attendantId) pendencias.push(wa + ": escolher o atendente (attendantId e userId de GET /crm/attendants).");
+            else if (x.id === x.attendantId) erros.push(wa + ": o id do item precisa ser um UUID novo, não o attendantId.");
+            if (!("nextBlockId" in x)) erros.push(wa + ": falta nextBlockId (a saída deste atendente; \"\" quando não segue).");
+          });
           if (p.onlyOnline && !p.noAttendantNextBlockId) avisos.push(w + ': "Apenas atendentes online" sem a saída "Nenhum atendente disponível" — quem chegar sem ninguém online fica parado.');
         }
         if (it.name === "lead-birthday-trigger") {
@@ -575,8 +597,10 @@ function validarAutomacao(doc, opcoes) {
         var apiDC = /datacrazy\.io/i.test(String(p.url || ""));
         (p.headers || []).forEach(function (h) {
           if (!/^authorization$/i.test(h.key || "")) return;
-          if (!h.value) pendencias.push(w + (apiDC ? ": colar a chave da API do Datacrazy (Configurações › Chaves de API) no header Authorization, como Bearer <chave>." : ": preencher o token no header Authorization."));
-          else if (h.value.indexOf("{") < 0) erros.push(w + ": token escrito no header Authorization — deixe vazio (Pendência) ou use uma variável.");
+          if (!h.value) pendencias.push(w + (apiDC ? ": colar a chave da API do Datacrazy no header Authorization (prefira Bearer {Chave_API|additional-field[Chave_API]}, parâmetro Secreto; KB-07, seção 2.2)." : ": preencher o token no header Authorization."));
+          else if (h.value.indexOf("{") < 0) erros.push(w + ": token escrito no header Authorization — use o parâmetro Secreto ({Chave_API|additional-field[Chave_API]}) ou deixe vazio (Pendência).");
+          var parH = /additional-field\[([^\]]+)\]/.exec(String(h.value || ""));
+          if (apiDC && parH) pendencias.push(w + ": criar na tela o parâmetro do sistema Secreto " + parH[1] + " e colar a chave da API do Datacrazy, antes de importar (declarado só no arquivo, o parâmetro pode nascer Texto, que não vira Secreto; não medido).");
         });
         if (apiDC) {
           var probUrl = problemaUrlDatacrazy(p.url);

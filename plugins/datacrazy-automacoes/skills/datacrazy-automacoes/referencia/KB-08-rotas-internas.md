@@ -49,7 +49,7 @@ O que só a rota interna faz:
 | iniciar uma automação em várias conversas de uma vez | `POST /messaging/conversations/start-automation` |
 | métricas do funil por dia, atendente, produto ou motivo de perda | `GET /crm/businesses/metrics/summary/…` |
 | métricas do atendimento (tempo de resposta, por atendente, por departamento) | `GET /messaging/threads/metrics/summary/…` |
-| saber quem está online para distribuir | `GET /crm/presence/online` |
+| saber quem está online para distribuir | `GET /crm/presence/online` (presença) **cruzado** com `availabilityStatus: "online"` de `GET /crm/attendants` (status do menu); uma rota sozinha não basta (seção 4, exemplo) |
 | contar leads de um filtro sem trazer a lista | `POST /crm/leads/count` |
 | criar uma pipeline e suas etapas (não há endpoint público) | `POST /crm/pipelines` · `POST /crm/pipelines/{id}/stages` ⚠️ |
 | adicionar ou tirar leads de listas em lote | `POST /crm/leads/actions/add-to-lists` · `remove-from-lists` |
@@ -64,7 +64,7 @@ O que só a rota interna faz:
 ## 3. Autenticação
 
 - O front chama as rotas internas com o **token de sessão do usuário logado**, que expira em cerca de uma hora. **Nunca** copie esse token do navegador para uma automação.
-- Na rota pública migrada, use a **chave da API da conta** (Configurações › Chaves de API) no header `Authorization: Bearer <chave>`, como no KB-07. Deixe o valor vazio no JSON e registre a Pendência.
+- Na rota pública migrada, use a **chave da API da conta** (Configurações › Chaves de API) no header `Authorization: Bearer <chave>`, como no KB-07: leia do parâmetro Secreto `Chave_API` (`Bearer {Chave_API|additional-field[Chave_API]}` ou `session.getAdditionalValue("Chave_API")`), declare-o em `data.additionalFields` e registre a Pendência de criá-lo (KB-07, seção 2.2).
 - 🟡 Confirme no primeiro teste. Resposta `401` ou `403` = a rota não aceita a chave: registre e use a alternativa do KB-07 ou o bloco nativo.
 - ✅ As rotas marcadas ✅ na seção 5.1 aceitam a chave da conta: as de automação (medido em 01, 02 e 06/10/2026) e as de pipeline e etapa (medido em 06/10/2026, sem nenhum dos headers extras do front).
 - Header opcional `X-TimeZone: America/Sao_Paulo`: o front sempre manda. Use nas métricas por dia, para o corte do dia sair no horário de Brasília.
@@ -97,7 +97,7 @@ Métricas do funil por dia (Execução agendada → relatório para o time):
   "options": {
     "url": "https://api.g1.datacrazy.io/api/v1/crm/businesses/metrics/summary/daily",
     "method": "GET",
-    "headers": [ { "key": "Authorization", "value": "" }, { "key": "X-TimeZone", "value": "America/Sao_Paulo" } ],
+    "headers": [ { "key": "Authorization", "value": "Bearer {Chave_API|additional-field[Chave_API]}" }, { "key": "X-TimeZone", "value": "America/Sao_Paulo" } ],
     "query": [
       { "key": "filter[pipelines]", "value": "[PREENCHER ID da pipeline]" },
       { "key": "filter[startDate]", "value": "{Data início|[data-inicio]formatted.dateTime}" },
@@ -121,7 +121,7 @@ Mesmo Padrão Oficial do KB-03. Copie o auxiliar inteiro em cada bloco:
 
 ```js
 // ##CONFIG##
-const TOKEN_DATACRAZY = ""; // Pendência: colar a chave (Configurações › Chaves de API)
+const TOKEN_DATACRAZY = await session.getAdditionalValue("Chave_API"); // parâmetro do sistema Secreto (Pendência: criar e colar a chave antes de importar)
 const BASE_DATACRAZY = "https://api.g1.datacrazy.io/api/v1";
 
 // Rota interna migrada: servico = "crm" | "messaging" | "accounts".
@@ -147,7 +147,7 @@ async function dcInterna(servico, caminho, { method = "GET", query = {}, filter 
 
 ```js
 // ##CONFIG##
-const TOKEN_DATACRAZY = ""; // Pendência
+const TOKEN_DATACRAZY = await session.getAdditionalValue("Chave_API"); // parâmetro do sistema Secreto (Pendência: criar e colar a chave antes de importar)
 const BASE_DATACRAZY = "https://api.g1.datacrazy.io/api/v1";
 // (auxiliar dcInterna() da seção 4)
 
@@ -156,13 +156,14 @@ try {
   const conversa = await session.getValue("conversationId");
   if (!conversa) throw new Error("Sessão sem conversa");
 
-  const online = await dcInterna("crm", "/presence/online");
-  const lista = Array.isArray(online) ? online : (online?.data ?? []);
+  // /presence/online devolve só os userId de quem usou o CRM no último ~1,5 min; o status manual vem em /crm/attendants
+  const resposta = await dcInterna("crm", "/presence/online");
+  const presentes = Array.isArray(resposta) ? resposta : [];
+  const atendentes = (await dcInterna("crm", "/attendants"))?.data ?? [];
+  const lista = atendentes.filter((a) => presentes.includes(a.userId) && a.availabilityStatus === "online");
   if (!lista.length) return { sucesso: true, erro: false, dados: { atribuido: false, motivo: "ninguém online" } };
 
-  const escolhido = lista[Math.floor(Math.random() * lista.length)];
-  const attendantId = escolhido?.attendantId ?? escolhido?.id;
-  if (!attendantId) throw new Error("Resposta de presença sem ID de atendente");
+  const attendantId = lista[Math.floor(Math.random() * lista.length)].id;
 
   await dcInterna("messaging", `/conversations/${conversa}/change-attendant`, { method: "POST", body: { attendantId } });
   return { sucesso: true, erro: false, dados: { atribuido: true, attendantId } };
@@ -171,7 +172,12 @@ try {
 }
 ```
 
-O formato da resposta de `/presence/online` não está no código do front de forma legível: o exemplo lê `attendantId` ou `id`. Confira na inspeção da sessão no primeiro teste.
+**Presença e status, medidos em 25/11/2026 com a chave de API** (a escrita do status foi lida no código da tela):
+
+- **`GET /crm/presence/online`** responde `200` com uma lista de `userId` (texto), sem objetos: só quem usou o CRM no último ~1,5 minuto. A lista **não** olha o status manual: um usuário Ausente e ativo continua nela.
+- **`GET /crm/attendants`** traz `availabilityStatus` (`online`, `away`, … ) em cada atendente. É o status manual do menu do perfil, e o padrão é `online`.
+- **Quem recebe:** o Distribuidor com `onlyOnline` entrega só para quem está nas duas coisas: presente e com status `online` (KB-12, Distribuidor). O exemplo acima cruza as duas rotas.
+- **Mudar o status** é `PATCH /crm/presence/me/availability-status {availabilityStatus}`, só com a sessão do próprio usuário. Com a chave de API, `GET /crm/presence/me` dá erro 500 (a chave não tem usuário). O código da tela não tem rota para mudar o status de outra pessoa.
 
 ---
 
@@ -235,19 +241,21 @@ Caminhos relativos a `https://api.g1.datacrazy.io/api/v1`. `{id}` e afins vão n
 | GET · POST · PATCH · DELETE | `/crm/activities/types` · `/crm/activities/types/{id}` | Tipos de atividade (escrita ⚠️) |
 | GET | `/crm/activities/metrics/summary/period` · `/attendants` · `/activity-types` | Métricas de atividades |
 | GET · POST · PUT · DELETE | `/crm/stage-activities/{etapaId}` | Atividades automáticas da etapa (escrita ⚠️) |
+| GET · PUT | `/crm/stage-config/pipeline/{pipelineId}` | Campo obrigatório por etapa ("Configurações de etapa → Condicionais") ✅ · PUT **substitui** todas as regras ⚠️ — logo abaixo |
 | GET · POST · PUT · DELETE | `/crm/tags` · `/crm/tags/{id}` | Tags (DELETE ⚠️) |
 | GET · POST · PUT · DELETE | `/crm/lists` · `/crm/lists/{id}` | Listas (DELETE ⚠️) |
 | GET · POST · PUT · DELETE | `/crm/products` · `/crm/products/{id}` | Produtos (DELETE ⚠️) |
 | GET · POST · PUT · DELETE | `/crm/business-loss-reasons` · `/{id}` | Motivos de perda (DELETE ⚠️) |
 | GET · POST · PATCH · DELETE | `/crm/segments` · `/crm/segments/{id}` | Segmentos salvos (DELETE ⚠️) |
-| GET | `/crm/additionalFields` · `/{id}` · `/groups` · `/{id}/flows-using` | Campos adicionais, parâmetros do sistema (`filter[entity]=company`) e quais fluxos usam cada um |
+| GET | `/crm/additionalFields` · `/{id}` · `/groups` · `/{id}/flows-using` · `/{id}/usage` · `/{id}/statistics` | Campos adicionais, parâmetros do sistema (`filter[entity]=company`), uso e preenchimento (seção 5.1.2) |
 | GET · POST · PUT · DELETE | `/crm/additional-fields/{entidade}/{…}` | Valores de campos adicionais. Parâmetros do sistema: `/crm/additional-fields/company/{idDaConta}` (seção 5.1.1) |
 | GET · POST | `/crm/additionalFields/system-parameters/export` · `/import` | Exporta · importa os parâmetros do sistema em JSON (a tela usa; escrita ⚠️) |
 | GET · POST · PUT · DELETE | `/crm/attachments/{entidade}/{id}` · `/{anexoId}` | Anexos de lead ou negócio (DELETE ⚠️) |
 | GET | `/crm/history` · `/crm/history/{id}` | Histórico |
 | POST · PUT | `/crm/history/{…}/{…}/note` · `/crm/history/note/{id}` | Cria · edita anotação |
 | GET | `/crm/attendants` · `/crm/attendants/{id}` · `/crm/attendant-history/{id}` | Atendentes e histórico de atribuição |
-| GET | `/crm/presence/online` | Quem está online |
+| GET | `/crm/presence/online` | `userId` de quem usou o CRM no último ~1,5 min (não olha o status manual; ver seção 4) |
+| GET · PATCH | `/crm/presence/me` · `/crm/presence/me/availability-status` | Presença e status do próprio usuário (só com sessão; com a chave, 500) |
 | GET | `/crm/address/search/{cep}` · `/crm/address/validate/{cep}` · `/crm/address/countries` | CEP, validação e países |
 
 **Criar pipeline** ⚠️ — `POST /crm/pipelines`
@@ -323,6 +331,22 @@ Resposta: o array das etapas criadas, cada uma com o `id` e o `index`.
 - O `DELETE` responde `200` com corpo vazio e leva as etapas junto. O `deletedAt` nas respostas indica exclusão lógica, mas a pipeline sai de `GET /crm/pipelines` na hora.
 - **Duplicar não tem rota**: `/duplicate` e `/clone` dão 404. Duplicar é coisa da tela — para repetir uma pipeline, leia ela e as etapas e recrie com os dois POST.
 
+**Campo obrigatório por etapa** ⚠️ — `GET` · `PUT /crm/stage-config/pipeline/{pipelineId}`
+
+✅ **Medida** em 20/11/2026 com a **chave da conta** no endereço público (`https://api.g1.datacrazy.io/api/v1/crm/stage-config/pipeline/{pipelineId}`). É a tela "Configurações de etapa → Condicionais", no menu ⋮ da pipeline.
+
+```json
+{ "revision": "<o do GET>", "rules": [ { "id": "uuid", "order": 0, "stage": "<id da etapa>", "moment": "EXIT", "operator": "AND",
+  "conditions": [ { "id": "uuid", "field": "business.additionalFields.Valor do orçamento", "operator": "EXISTS", "type": "<tipo do campo>" } ],
+  "nextStages": [], "errorMessage": "Preencha o valor antes de avançar.", "enabled": true, "restrictNextStages": false } ] }
+```
+
+- `GET` devolve `{ pipelineId, stages, rules, revision }`. O `PUT` recebe `{ revision, rules }` com o `revision` do GET e **substitui todas as regras do funil**: leia, altere a lista e mande a lista inteira.
+- Regra: `stage` é o id da etapa ou `"*"` (todas); `moment` `ENTRY` (entrar) ou `EXIT` (sair); `operator` `AND` ou `OR` entre as condições; `nextStages: [{ id }]` com `restrictNextStages` limita para onde o negócio pode ir; `errorMessage` é o texto mostrado a quem tenta mover.
+- Condição: `{ id, field, operator, value?, type }`. Campo adicional é `"<entidade>.additionalFields.<Nome do campo>"`, com entidade `business` ou `lead` (pelo **nome** do campo). Operadores: `EQ` `NE` `GT` `LT` `GTE` `LTE` `CONTAINS` `NOT_CONTAINS` `EXISTS` `NOT_EXISTS` `REGEX`; `EXISTS` e `NOT_EXISTS` não levam `value`. O servidor recusa regras contraditórias (`stage-config-contradiction`).
+- **Efeito medido**: a regra barra também a API. `POST /businesses/actions/move` (pública e `/crm`) respondeu `201` com `{ moved: 0, blocked: 1, blockedBusinesses: [{ businessId, errorCode: "business-stage-transition-blocked", errorMessage }] }`, **sem erro HTTP**: quem move pela API precisa ler `blocked`, não só o status. Campo do lead gravado com `PUT /crm/additional-fields/lead/{leadId}/{campoId}` conta para a regra; com os campos preenchidos, `moved: 1`. Criar negócio em etapa com regra de entrada dá `business-stage-entry-blocked`.
+- Nas automações, a regra vale para Mover e Criar negócio (KB-12, seção 3). `EXIT` barra a saída para **qualquer** destino, inclusive outro funil: se alguma automação move a partir da etapa, use `ENTRY` nas etapas seguintes do funil (KB-12, Mover negócio). Lembre que o `PUT` substitui todas as regras: leia, altere a lista inteira e grave.
+
 **Automações (flows)**
 
 | Método | Caminho | Faz | Corpo |
@@ -393,8 +417,8 @@ Lido do código da tela e testado com a chave de API em 11/10/2026. Leitura e cr
 | PUT ⚠️ | `/crm/additionalFields/{id}` | Edita nome, descrição e valor | mesmo corpo |
 | DELETE ⛔ | `/crm/additionalFields/{id}` | Exclui | — |
 | GET ✅ | `/crm/additionalFields/{id}/flows-using` | Fluxos que usam o parâmetro: `{ flows: [{ id, name, active, blocksCount }], totalBlocks }` | — |
-| GET ✅ | `/crm/additionalFields/system-parameters/export` | `{ data: { additionalFields: [ … ] } }` **com o valor em claro** dos parâmetros Texto | — |
-| POST ⚠️ | `/crm/additionalFields/system-parameters/import` | Importa. A tela manda primeiro `{ data: { additionalFields: [ … ], options: { dryRun: true } } }` para pré-visualizar | — |
+| GET ✅ | `/crm/additionalFields/system-parameters/export` | `{ data: { additionalFields: [ … ] } }` **com o valor em claro** dos parâmetros Texto. **Secreto fica fora** do arquivo, e nenhum item leva `additionalConfigs` (25/11/2026) | — |
+| POST ⚠️ | `/crm/additionalFields/system-parameters/import` | Importa. A tela manda primeiro `{ data: { additionalFields: [ … ], options: { dryRun: true } } }` para pré-visualizar. Sem `dryRun`, cria com valor o que **não existe** e **pula** o que já existe pelo nome, sem sobrescrever: resposta `{ data: { additionalFields: [{ name, exists, imported, id? }], importedCount, skippedCount } }` (25/11/2026) | — |
 
 Corpo da criação e da edição, exatamente como a tela monta:
 
@@ -411,14 +435,106 @@ Corpo da criação e da edição, exatamente como a tela monta:
 ```
 
 - O exemplo acima cria um **Secreto**. Para um cache (KB-04, seção 14), crie **Texto**: o mesmo corpo sem `additionalConfigs` e com `"value": "{}"`.
-- Tipos da tela → `type`: Texto `string`, Número `number`, Data `date`, Data e hora `datetime`, Hora `time`, Booleano `boolean` (valor `"true"`/`"false"` em texto), **Secreto `string` + `additionalConfigs: { secret: true }`**. Fora do Secreto, mande `additionalConfigs` ausente.
+- Tipos da tela → `type`: Texto `string`, Número `number`, Data `date`, Data e hora `datetime`, Hora `time`, Booleano `boolean` (valor `"true"`/`"false"` em texto), Lista `options` (com `options[]`), **Secreto `string` + `additionalConfigs: { secret: true }`**. Fora do Secreto, mande `additionalConfigs` ausente.
+- O `value` do POST segue as regras de valor da seção 5.1.2 (número como texto, data no formato do campo). ⚠️ **Valor inválido no POST devolve 400, mas o parâmetro é criado vazio mesmo assim** (medido em 25/11/2026): o retry com o mesmo nome dá `already-exists`. Depois de um 400, liste os parâmetros e use `PUT /crm/additional-fields/company/{idDaConta}/{id}` para gravar o valor.
+- Secreto: `PUT` do valor responde 200 com `"value": ""`, e o `GET` também devolve `""`. O segredo só é lido pelo JavaScript (`session.getAdditionalValue`).
+- O `{idDaConta}` da rota de valores **não é conferido**: qualquer id grava no parâmetro da conta da chave (25/11/2026). Mesmo assim, mande o id certo.
+- A tela limita o nome a 26 caracteres e a descrição a 64; a API aceita mais (27 passou). Siga o limite da tela.
 - O **`idDaConta`** não vem na automação nem no lead: a tela usa a empresa logada (`accounts…/companies/{id}`). Pegue da tela uma vez e guarde junto das configurações do cliente.
 - Na **edição de um Secreto**, a tela omite `value` quando o campo fica vazio, para não apagar o segredo. Faça igual.
 - O `GET` de valores e o `export` trazem **o valor real** de parâmetros Texto (tokens incluídos). Mascare antes de exibir ou gravar.
 - O `POST` aceita também `"group": "Nome do grupo"` (a tela não manda; o parâmetro fica no grupo informado).
 - ⛔ **Texto não vira Secreto.** O `PUT` com `additionalConfigs: { secret: true }` num parâmetro Texto devolve 400 `system-parameter-type-cannot-be-changed` e não altera nada (11/10/2026). Para ter o Secreto, crie outro parâmetro (outro nome, ou apague e recrie) e troque o nome nos blocos que o leem. Por isso, **crie token já como Secreto**.
 - O `flows-using` conta só os blocos que usam a interpolação `{nome|additional-field[nome]}`. `session.getAdditionalValue("nome")` no JavaScript não entra na contagem: procure o nome no JSON da versão.
-- O `type` não pode mudar depois que um fluxo usa o parâmetro (`additional-field-type-locked`). Nome repetido devolve erro com "already exists".
+- O `type` não pode mudar depois que o parâmetro **tem valor** (`additional-field-type-locked`; regra da seção 5.1.2). Nome repetido devolve `additional-field-name-already-exists`, e o nome é único também contra campos de lead e de negócio.
+
+#### 5.1.2 Campos adicionais: definição, valores, grupos e regras (lead, Lead Empresa, negócio)
+
+Mapeado em 25/11/2026 na conta de teste (código da tela `config/additional-fields` + chamadas reais com campos e leads fictícios, apagados no fim). A tela ainda chama `crm.g1…/api/crm/…`; nos testes, tudo abaixo respondeu igual em `https://api.g1.datacrazy.io/api/v1/crm/…` **com a sessão do navegador**.
+
+> **Com a chave da conta** (o que automações e scripts usam) foi confirmado só: listar e criar campo e parâmetro (11/10/2026, seção 5.1.1) e gravar valor de lead e de negócio com `PUT /crm/additional-fields/{lead|business}/{id}/{campo}` (20/11/2026). As demais linhas estão marcadas 🟡: confira com a chave numa conta de teste antes de usar num script, e sem a chave use a tela.
+
+**Definição do campo** (`/crm/additionalFields`)
+
+| Método | Caminho | Faz | Corpo · resposta |
+|---|---|---|---|
+| GET ✅ chave | `/crm/additionalFields?filter[entity]=lead&take=500` | Lista os campos. Filtros da tela: `filter[group]=<nome>`, `filter[withoutGroup]=true`, `filter[includeSiblingEntityKinds]=true`. Sem `x-dz-include-totals`, `count` vem nulo | `{ data: [campo] }` (sem valor) |
+| GET 🟡 | `/crm/additionalFields/{id}` | Um campo. Id apagado devolve **200 com corpo vazio**, não 404 | campo |
+| POST ✅ chave ⚠️ | `/crm/additionalFields` | Cria | ver abaixo · 201 com o campo |
+| PUT 🟡 ⚠️ | `/crm/additionalFields/{id}` | Edita (ver as armadilhas) | campo · 200 |
+| DELETE 🟡 ⛔ | `/crm/additionalFields/{id}` | Apaga o campo **e os valores** dele (com valor gravado também; 200 vazio) | — |
+| DELETE 🟡 ⛔ | `/crm/additionalFields` | Apaga em lote. Corpo = **array puro** de ids (`["id1","id2"]`); `{ ids: [...] }` dá 500 | 200 vazio |
+| GET 🟡 | `/crm/additionalFields/{id}/usage` | Se o campo tem valor | `{ hasValues: true }` |
+| GET 🟡 | `/crm/additionalFields/{id}/statistics` | Preenchimento | `{ filledRecords, emptyRecords, totalRecords, fillRate, diskBytes, avgValueBytes, lastUsedAt, createdAt, configUpdatedAt }` |
+| GET ✅ chave | `/crm/additionalFields/{id}/flows-using` | Automações que usam | `{ flows: [...], totalBlocks }` |
+| POST 🟡 ⚠️ | `/crm/additionalFields/drag/{id}` | Reordena dentro do grupo | `{ entity, group, topAdditionalFieldId }` |
+
+Corpo da criação (a tela manda todos; **`type` e `description` são obrigatórios**, sem eles o servidor devolve 500 com a pilha do Prisma):
+
+```json
+{ "name": "Temperatura", "description": "", "type": "options", "entity": "business", "group": "Comercial",
+  "isPublic": true, "indexed": false, "alwaysVisible": true, "showInProfile": false,
+  "options": [{ "label": "Quente", "color": "#EF4444" }, { "label": "Frio", "color": "#3B82F6" }],
+  "additionalConfigs": { "mode": "single", "tip": "Como o vendedor sente o negócio" } }
+```
+
+- `entity`: `lead`, `lead_company`, `business`, `company` (parâmetro, seção 5.1.1). Lead Pessoa e Lead Empresa são o **mesmo lead** (`type` `PERSON` ou `COMPANY`); os campos de cada aba:
+  - aba **Lead (Pessoa)**: `filter[entity]=lead` + `includeSiblingEntityKinds=true`;
+  - aba **Lead (Empresa)**: `filter[entity]=lead_company` + `includeSiblingEntityKinds=true`, que traz os campos `lead_company` **e** os de `lead` com `"COMPANY"` em `entityKinds` (o "Mostrar também em Lead Empresa").
+  - `entityKinds` medido num campo `entity: "lead"`: sem a chave → `["PERSON"]`; `["COMPANY"]` sozinho volta `["PERSON","COMPANY"]` (o campo de lead é sempre de Pessoa e, no máximo, também de Empresa). Negócio volta `[]`. Valor de campo de lead grava também num lead do tipo empresa.
+  - ❓ Gravar valor num campo `entity: "lead_company"` (rota e entidade da URL) não foi medido. Para campo que serve aos dois tipos de lead, prefira `entity: "lead"` com `entityKinds: ["PERSON","COMPANY"]`.
+- `type` e `additionalConfigs`: tabela do KB-01, seção 3. O servidor **não valida** `type`, `entity`, `format` nem nome vazio na criação (tipo `cpf`, entidade `deal` e nome `""` passaram com 201). Só barra nome repetido e `maxLength` acima de 512 (`max-characters-limit-exceeded`).
+- `group` com nome novo **cria o grupo** junto. `icon` e `color` do campo são sorteados pelo servidor; ignore.
+- Nome único na conta inteira, sem diferenciar maiúsculas (`additional-field-name-already-exists`).
+
+**Armadilhas do `PUT /crm/additionalFields/{id}`** (medido):
+- É **parcial**, mas o que falta tem efeito: sem `group`, o campo sai do grupo ("Sem grupo"); sem `name`, o servidor compara com nome vazio. **Mande sempre `name`, `description`, `group`, `type` e o resto como vieram do GET.**
+- `options` **só muda com `type: "options"` no corpo**. Sem o `type`, responde 200 e não altera as opções.
+- Remover ou renomear opção já usada é aceito, e os valores antigos ficam como estavam (`"Quente"` num campo que não tem mais a opção). Antes de renomear opção, regrave os valores.
+- Campo com valor: `type` não muda (`additional-field-type-locked`, `params: { currentType, requestedType }`); `subtype`, `mode` e `max` não mudam (`additional-field-config-locked`, `params: { keys: [...] }`). `format`, `minLength`, `maxLength`, `minValue`, `maxValue` e `validationRegex` mudam, e o que já foi gravado não é revalidado. A tela consulta `/usage` para bloquear antes.
+
+**Valores** (`/crm/additional-fields/{entidade}/{idDoRegistro}/{idDoCampo}`, entidade `lead`, `business` ou `company`; `lead_company` não medido). PUT de lead e negócio ✅ com a chave; o resto 🟡 (só sessão)
+
+| Método | Faz | Resposta |
+|---|---|---|
+| GET `…/{entidade}/{id}?take=100` | **Todos** os campos da entidade para o registro, preenchidos ou não (vazio vem com `value: ""` e `id: ""`) | `{ count, data: [{ id, additionalField, value, valueNumber, valueDate, showInProfile, createdAt, updatedAt }] }` |
+| GET `…/{id}/{campo}` | Um valor. Sem valor: 200 com corpo vazio | o item |
+| PUT `…/{id}/{campo}` `{ "value": "…" }` | Grava ou troca | o item |
+| POST `…/{id}/{campo}` | Igual ao PUT: **substitui** o valor existente (não duplica) | 201 |
+| DELETE `…/{id}/{campo}` | Limpa o valor | 200 vazio |
+
+- Campo de outra entidade na rota (campo de lead em `/business/…`) dá `additional-field-not-found`.
+- `{ "value": "" }`, `{ "value": null }` e `{}` limpam o valor (200).
+- Leitura: `GET /leads/{id}` não traz campos, e `GET /crm/businesses/{id}` trouxe `additionalFields: []` logo depois de gravar (cache). Leia pela rota de valores acima.
+
+Regras de valor por tipo (o servidor valida; resposta 400 com `code` e `params`, sempre com `fieldName`):
+
+| Tipo | Mande | O servidor faz | Erros |
+|---|---|---|---|
+| `string` | texto | aplica `minLength`, `maxLength` e `validationRegex` (com a `validationErrorMessage` como `message`). **`format` e `regexCustom` são só máscara da tela**: `"abc"` num campo CPF passa | `min-characters-not-met`, `max-characters-exceeded`, `validation-regex-not-matched` |
+| `number` | **texto** (`"50"`, `"12,5"`) | grava `value` normalizado (`"12.5"`) e `valueNumber`; aplica `minValue`/`maxValue`. **Número JSON (`50`) dá 500** (`value.replace is not a function`). `subtype: int` não barra decimal (`"1.5"` passou) | `invalid-number-format`, `max-value-exceeded` (e o de mínimo) |
+| `currency` | `"1.234,56"`, `"1234.56"` ou número | normaliza para `"1234.56"` e `valueNumber` | `invalid-number-format` |
+| `date` subtipo `date` | no **`format` do campo** (`"25/11/2026"` em `DD/MM/YYYY`) ou ISO completo | grava ISO ao **meio-dia UTC** (`2026-11-25T12:00:00.000Z`) em `value` e `valueDate`. `"2026-11-25"` num campo `DD/MM/YYYY` é recusado; `31/02` também | `invalid-date-format` |
+| `date` subtipo `time` · `datetime` | no formato do campo (`"14:30"`, `"25/11/2026 14:30"`) | grava o texto no formato. ⚠️ **ISO com fuso é convertido para UTC**: `"2026-11-25T14:30:00-03:00"` virou `"17:30"`. Mande a hora local já no formato | — |
+| `datetime` · `time` (tipo antigo e dos parâmetros) | qualquer texto | grava como veio | — |
+| `options` `single` | o `label` **exato** (maiúsculas contam) | — | `invalid-option`. Array JSON dá 500 (`value?.startsWith`) |
+| `options` `multi` | `"A,B"` ou o texto `"[\"A\",\"B\"]"` | grava `"A, B"` | `invalid-option` se um item não existe; array JSON dá 500 |
+| `boolean` | `"true"`/`"false"` | **não valida**: `"sim"` e `"talvez"` passaram. Mande só `"true"` ou `"false"` | — |
+| `rating` | `"1"` a `"max"` (ou número) | grava `valueNumber` | `invalid-rating-value` (`params: { min: 1, max }`) |
+
+**Grupos** (`entity` obrigatório e validado: `lead`, `business`, `lead_company`, `company`)
+
+| Método | Caminho | Corpo | Resposta |
+|---|---|---|---|
+| GET | `/crm/additionalFields/groups?take=500&filter[entity]=lead` | — | `{ data: [{ group, group_order, color, layoutColumns, highlighted, restricted }] }` |
+| POST ⚠️ | `/crm/additionalFields/group` | `{ entity, name, color }` | 201 vazio |
+| PUT ⚠️ | `/crm/additionalFields/group/{nome}` | `{ entity, name: "novo nome" }` (renomeia e leva os campos) | 200 vazio |
+| DELETE ⛔ | `/crm/additionalFields/group/{nome}?entity=lead` | — | só vazio; com campo dá `additional-field-group-not-empty` |
+| POST ⚠️ | `/crm/additionalFields/group/drag` | `{ entity, group, topGroup }` | reordena |
+
+O grupo não tem id: é o **nome**, por entidade. Exportar a definição dos campos de uma entidade: `POST /crm/importations/export { fields: ["additionalFields"], additionalFieldsEntity }` (a tela baixa `additional-fields.json`; não testado).
+
+Na tela, "Público" é visível para quem não é administrador; "Indexado" indexa valores de 8 a 40 caracteres (busca); "Exibir no perfil" mostra na aba Perfil do lead; "Sempre visível" mostra o campo vazio no card. A aba Estatísticas usa `/statistics`.
 
 ### 5.2 Messaging (`/messaging`)
 
