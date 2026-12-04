@@ -35,6 +35,7 @@ jobs:
             .claude/skills/datacrazy-automacoes
             .claude/skills/datacrazy-api
             .claude/skills/datacrazy-dashboards
+            .claude/skills/datacrazy-agentes
 
       - uses: actions/setup-node@v4
         with:
