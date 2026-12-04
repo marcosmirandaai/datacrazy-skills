@@ -48,7 +48,7 @@ Documentação do editor:
 |---|---|
 | `session.getValue("campo")` | Lê um campo da sessão pelo nome (`leadName`, `leadPhone`, `businessExternalId`…). |
 | `session.setValue("campo", valor)` | Grava um campo da sessão. |
-| `session.getAdditionalValue("Nome do campo")` | Lê um campo adicional ou parâmetro do sistema pelo nome. Parâmetro Secreto chega com o valor real (KB-03, seção 4.2). |
+| `session.getAdditionalValue("Nome do campo")` | Lê um campo adicional ou parâmetro do sistema pelo nome, inclusive o Secreto (KB-03, seção 4.2). Use o segredo só na chamada que precisa dele: nunca no retorno, em mensagem ou em `console.log`. |
 | `session.setAdditionalValue("Nome do campo", valor)` | Grava um campo adicional ou um parâmetro do sistema Texto (cache de tabela de apoio: KB-04, seção 14). |
 | `session.datasources["fonte"]` | Fonte de dados completa de um bloco anterior (webhook, API, loop, IA). |
 

@@ -276,7 +276,7 @@ Sem itens: `javascriptCode`, `timeout`, `datasourceName`, `datasourceColor`, `ne
 | Item | Por que não vai no JSON | Faça assim |
 |---|---|---|
 | Mensagem de áudio | Áudio gravado no editor | Mensagem de texto marcadora "[gravar áudio: …]" + Pendência. |
-| Arquivo anexo (novo) | Upload ao CDN do Datacrazy | Arquivo URL Dinâmica com link público, ou marcadora + Pendência. |
+| Arquivo anexo (novo) | Upload ao CDN do Datacrazy | Arquivo URL Dinâmica com link público, ou marcadora + Pendência. Quem tem a chave pode subir o arquivo pela API e preencher o bloco depois (KB-11, upload pela API). |
 | Tray | Integração conectada e eventos escolhidos na interface | Webhook da Tray + condição por evento, ou montar os caminhos e orientar a trocar o gatilho. |
 | Botões do Impulso | Impulso e template criados na conta | Montar os caminhos e orientar a configurar o gatilho. |
 | Template do WhatsApp sem dados | Precisa de template aprovado | Gere só com nome, idioma, texto e variáveis informados; senão, marcadora + Pendência. |

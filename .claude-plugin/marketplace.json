@@ -4,7 +4,7 @@
     "name": "Marcos Miranda",
     "url": "https://github.com/marcosmirandaai"
   },
-  "description": "Skills para construir automações, consumir a API e montar painéis no CRM Datacrazy.",
+  "description": "Skills para construir automações e agentes de IA, consumir a API e montar painéis no CRM Datacrazy.",
   "plugins": [
     {
       "name": "datacrazy-automacoes",
@@ -20,6 +20,11 @@
       "name": "datacrazy-dashboards",
       "source": "./plugins/datacrazy-dashboards",
       "description": "Montar painéis e relatórios sobre os dados do CRM Datacrazy: de onde vem cada número, medição e operação."
+    },
+    {
+      "name": "datacrazy-agentes",
+      "source": "./plugins/datacrazy-agentes",
+      "description": "Montar, ligar, testar e depurar o Agente de IA do CRM Datacrazy: API agentic, ferramentas MCP, atendente × Invocar Agente, armadilhas e custo."
     }
   ]
 }

@@ -333,7 +333,7 @@ As ações de conversa escolhem **qual conversa** usar:
 ```
 
 - Obrigatória no fim de fluxos com gatilho **MCP Server Tool** (KB-10). Devolva só o que o agente precisa para responder, e também em caso de erro (`{"erro":"pedido não encontrado"}`).
-- ⚠️ **Todo caminho termina aqui**: próximo passo, saídas de erro de API, JavaScript e Ações, e o "nenhuma" das condições. Se a execução quebra antes, o `tools/call` devolve ao agente `parameters.additionalFields` com o **valor real** dos campos e parâmetros do sistema lidos no fluxo, tokens incluídos (KB-10). Parâmetro Secreto não vaza.
+- ⚠️ **Todo caminho termina aqui, com texto fixo**: próximo passo, saídas de erro de API, JavaScript e Ações, e o "nenhuma" das condições (KB-10). O `body` nunca inclui campos da empresa, e todo token vai em parâmetro Secreto.
 
 #### Objetos e listas no `body` (medido em 02/10/2026)
 
@@ -408,7 +408,7 @@ O caminho depois de `[fonte]` é avaliado com a biblioteca `jsonpath` (dchester)
 6. **Transferir para humano sem desativar o bot**: o fluxo continua respondendo.
 7. **Remover negócio ou Deletar lead** sem pedido explícito.
 8. **Tag dinâmica** com `tagName` sem criar a tag antes.
-9. **Ferramenta MCP com caminho sem "Retornar resultado da tool"**: quando a execução quebra, o agente recebe os parâmetros Texto lidos no fluxo com o valor real.
+9. **Ferramenta MCP com caminho sem "Retornar resultado da tool"**, inclusive as saídas de erro: o agente não recebe a resposta prevista. Todo caminho termina no retorno com texto fixo.
 10. **`${[fonte]}` sem caminho** no resultado da tool: quebra a execução. Lista na raiz pede o JavaScript mínimo (KB-04, seção 13).
 11. **Distribuidor com "Apenas atendentes online" e sem a saída "Nenhum atendente disponível"**: quem chega sem ninguém online fica parado.
 12. **Distribuidor com o `id` do item igual ao `attendantId`**, ou `attendantId` e `userId` de atendentes diferentes: o `id` do item é um UUID novo; os outros dois vêm do mesmo registro de `/crm/attendants`.

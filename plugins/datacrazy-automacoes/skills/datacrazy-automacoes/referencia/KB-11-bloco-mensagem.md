@@ -177,11 +177,11 @@ A etapa mais usada: 257 nos modelos.
 
 ### Arquivo anexo — `send-file-message` ✅ (upload ⚠️)
 
-Arquivo enviado pela interface ao CDN do Datacrazy.
+Arquivo enviado ao CDN do Datacrazy, pela interface ou pela API.
 
 ```jsonc
 { "name": "send-file-message", "group": "messages", "stepId": "uuid-v4", "options": {
-  "url": "https://g1cdn1.datacrazy.io/…/flow-attachments/…",  // só existe depois do upload na interface
+  "url": "https://g1cdn1.datacrazy.io/…/flow-attachments/…",  // só existe depois do upload (interface ou API)
   "filename": "catalogo.pdf", "mimeType": "application/pdf", "size": 2499451, "text": "", "platforms": []
 } }
 ```
@@ -189,7 +189,8 @@ Arquivo enviado pela interface ao CDN do Datacrazy.
 - `platforms`: o CRM gera uma versão do arquivo para cada plataforma (WhatsApp, Instagram, Messenger) quando precisa converter.
 - API Oficial: **limite aproximado de 16 MB**; o editor avisa acima disso.
 - Formatos incompatíveis são convertidos, o que pode demorar.
-- **Para o LLM**: não gere `send-file-message`. Use Arquivo URL Dinâmica com um link, ou deixe uma Mensagem de texto marcadora "[anexar catálogo aqui]" com a Pendência "trocar por Arquivo anexo e fazer upload".
+- **Upload pela API** ✅ (medido em 18/11/2026; é a rota que o editor usa): `POST https://api.g1.datacrazy.io/api/v1/crm/files/upload/file/flow/flow-attachments?sourceId=<id da automação>`, multipart com o campo `file` e a chave da conta. A resposta traz a `url` no CDN. Depois, PATCH da versão (KB-08) trocando `url`, `filename`, `mimeType` e `size` no bloco, com os mesmos `id`s.
+- **Para o LLM**: não gere `send-file-message` com `url` inventada. Sem upload feito, use Arquivo URL Dinâmica com um link, ou deixe uma Mensagem de texto marcadora "[anexar catálogo aqui]" com a Pendência "trocar por Arquivo anexo e fazer upload (tela ou API)".
 
 ### Mensagem de áudio — `send-audio-message` ⚠️
 
@@ -261,4 +262,4 @@ Padrão oficial: comentário → Randomizador (3 respostas públicas) → Mensag
 5. **Template junto com outras etapas** no mesmo bloco, ou template sem aprovação.
 6. **Botão com mais de 20 caracteres** ou sem destino.
 7. **`errorNextBlockId` vazio** em disparo ativo (webhook, agendado, manual): falhas de envio passam em silêncio. Ligue a uma notificação ou a uma tag "Falha no envio".
-8. **Arquivo anexo gerado pelo LLM** com URL inventada: o upload só existe pela interface.
+8. **Arquivo anexo gerado pelo LLM** com URL inventada: a `url` só existe depois do upload (pela tela ou pela rota `flow-attachments`).

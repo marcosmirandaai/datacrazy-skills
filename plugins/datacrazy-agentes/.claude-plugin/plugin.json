@@ -1,0 +1,8 @@
+{
+  "name": "datacrazy-agentes",
+  "version": "1.0.0",
+  "description": "Montar, ligar, testar e depurar o Agente de IA do CRM Datacrazy: API agentic, ferramentas MCP, atendente × Invocar Agente, armadilhas e custo.",
+  "author": {
+    "name": "Marcos Miranda"
+  }
+}

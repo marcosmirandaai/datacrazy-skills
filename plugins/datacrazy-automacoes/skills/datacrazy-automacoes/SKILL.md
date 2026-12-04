@@ -63,6 +63,7 @@ Blocos de Mensagem têm um campo **Conexão**. Deixado em branco, ele **herda a 
 4. **Nomeie os `datasourceName`** de todo bloco que produz dado.
 5. Para depurar, olhe os contadores por bloco, a inspeção da sessão e exporte o JSON para inspecionar as ligações.
 6. **Follow-up do Agente de IA** (Comportamentos → Follow-up do agente) conta tempo corrido e manda de madrugada. Para o follow-up sair só em horário comercial, desligue o do agente e faça a cadência por automação (KB-14 e KB-18, seção 4).
+   O resto do **Agente de IA** (atendente × Invocar Agente, ferramentas MCP do agente, prompt que vira `invalid_output`, anexos, API agentic e custo) está na skill **`datacrazy-agentes`**.
 7. **Cache de tabela de apoio**: quando o fluxo chama uma API externa a cada execução só para traduzir um ID que quase não muda (profissional, status, unidade, procedimento, usuário do ERP), ou quando essa API dá 429, ofereça o cache em Parâmetro do sistema (KB-04, seção 14) sem esperar o pedido, **como pergunta** e com quantas chamadas ele poupa (usa JavaScript e API: KB-06, seção 4). Siga o mesmo padrão quando o usuário pedir cache.
 
 ## Operando o CRM pelo navegador

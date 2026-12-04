@@ -401,7 +401,7 @@ O gatilho de todo atendimento automático. 25 usos em 12 automações.
 **Medido em 02/10/2026** no servidor MCP da conta (`POST https://mcp.g1.datacrazy.io/api/mcp`, com a chave da conta):
 
 - **`required` não é validado.** O servidor aceita a chamada sem o parâmetro, e o que não veio fica fora do `tool-input`. Confira os parâmetros indispensáveis com "Campo possui valor" (KB-13) e devolva um resultado que oriente o agente.
-- ⚠️ **Vazamento de tokens.** Quando a execução quebra sem chegar ao "Retornar resultado da tool", o `tools/call` devolve ao chamador `parameters.additionalFields` com o **valor real** dos campos e parâmetros do sistema lidos no fluxo, tokens incluídos. Guarde token em parâmetro **Secreto**, que não entra nesse objeto (medido em 08/10/2026, KB-03, seção 4.2). **Todo caminho** deve terminar em "Retornar resultado": próximo passo, saídas de erro de API, JavaScript e Ações, e o "nenhuma" das condições.
+- ⚠️ **Todo caminho termina em "Retornar resultado da tool" com texto fixo**: próximo passo, saídas de erro de API, JavaScript e Ações, e o "nenhuma" das condições. O retorno nunca inclui campos da empresa, e todo token vai em parâmetro **Secreto** (KB-03, seção 4.2). Teste a saída de erro antes de ligar a ferramenta a um agente.
 - 🟡 **Depois do import**, o "Parâmetro de sessão" (Conversa, Negócio, Lead) pode ficar desligado. Confira no Início antes de ativar e registre a Pendência "conferir o Parâmetro de sessão da ferramenta".
 
 ### Execução agendada — `cron-job-trigger` ✅ (`group: "system"`)
@@ -469,6 +469,6 @@ Os dois substituem todos os outros itens do Início e desenham **uma saída por 
 6. **Agendado tratando lead**: o gatilho agendado não traz lead. Busque os dados e itere.
 7. **Métrica do lead + mensagem imediata**: o disparo pode chegar de madrugada. Espere a janela de horário.
 8. **Webhook para evento interno** (negócio ganho, tag): use o gatilho nativo.
-9. **MCP Server Tool com um caminho sem "Retornar resultado da tool"**: a execução quebra e o agente recebe os parâmetros Texto lidos no fluxo, tokens incluídos.
+9. **MCP Server Tool com um caminho sem "Retornar resultado da tool"**, inclusive as saídas de erro: o agente não recebe a resposta prevista. Todo caminho termina no retorno com texto fixo, e token fica em parâmetro Secreto.
 10. **Confiar no `required`** dos parâmetros da tool: o servidor MCP não valida. Confira com condição.
 11. **Aniversário com mais de 30 dias antes** ou `executeAt` fora do formato `"HH:MM"`: o editor não aceita.

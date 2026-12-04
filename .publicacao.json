@@ -1,14 +1,18 @@
 {
   "datacrazy-automacoes": {
-    "versao": "1.0.3",
-    "hash": "fab0757f3479ca6f"
+    "versao": "1.0.4",
+    "hash": "b1d5cd07a1f121ac"
   },
   "datacrazy-api": {
-    "versao": "1.0.2",
-    "hash": "7f283affb83e9b5b"
+    "versao": "1.0.3",
+    "hash": "b7375b2db288215d"
   },
   "datacrazy-dashboards": {
-    "versao": "1.0.3",
-    "hash": "f806aea2b15ccb3e"
+    "versao": "1.0.4",
+    "hash": "d2b7e3f504587b8c"
+  },
+  "datacrazy-agentes": {
+    "versao": "1.0.0",
+    "hash": "6d1b1f2bd0010a28"
   }
 }

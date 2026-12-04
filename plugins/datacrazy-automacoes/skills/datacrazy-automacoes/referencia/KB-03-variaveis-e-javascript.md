@@ -106,9 +106,9 @@ A mesma sintaxe `additional-field[Nome]` serve para quatro origens. No seletor d
 Para token, chave e senha, crie o parâmetro com o tipo **Secreto** (Configurações › Parâmetros do sistema):
 
 - O JavaScript lê o valor real com `session.getAdditionalValue("nome")`. A interpolação `{nome|additional-field[nome]}` também resolve, em cabeçalho, URL ou corpo.
-- O valor **não entra na sessão**: a inspeção da execução e o `parameters.additionalFields` do MCP não o mostram. Um parâmetro Texto lido no fluxo aparece lá com o valor real.
+- O valor **não fica gravado na sessão** da automação, ao contrário do parâmetro Texto. Por isso todo token, chave e senha vai em Secreto.
 - Na tela, o valor fica mascarado e não volta ao editar. Para trocar, digite o novo; em branco, mantém o atual.
-- ⚠️ Não copie o segredo para um campo ou parâmetro Texto: a cópia aparece em claro na sessão.
+- ⚠️ Não copie o segredo para um campo ou parâmetro Texto: a cópia perde a proteção. Use o valor só na chamada que precisa dele, nunca no retorno de ferramenta, em mensagem ou em `console.log`.
 
 ## 5. Fontes de dados (datasources)
 

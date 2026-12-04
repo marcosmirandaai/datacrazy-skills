@@ -379,7 +379,7 @@ return { produtos: Array.isArray(lista) ? lista : [] };
 - **Por que o JavaScript**: o resultado da tool lê o caminho com `jsonpath` e pega só o 1º resultado. `${[fonte]}` quebra e `${[fonte][*]}` traz um item só (KB-03, seção 5). Dentro de um objeto, a lista sai inteira.
 - **Exceção ao Padrão Oficial** (KB-03, seção 6): o código não lê campo nem grava nada, só repassa a lista. `Array.isArray` cobre resposta inesperada, e a saída de erro do bloco vai para o resultado de erro. `// @ts-nocheck` na 1ª linha evita que o editor sublinhe código válido.
 - **A condição vem antes do JavaScript**: `[]` com status 200 segue pelo próximo passo da API (KB-16). É a condição que separa "não achou".
-- **Todo caminho termina em "Retornar resultado da tool"**, inclusive os de erro. Se a execução quebra antes, o agente recebe os parâmetros Texto lidos no fluxo com o valor real (KB-10).
+- **Todo caminho termina em "Retornar resultado da tool" com texto fixo**, inclusive os de erro (KB-10). O retorno nunca inclui campos da empresa.
 - **Um item só** (detalhar pelo código): dispensa o JavaScript. `${[fonte][0]}` já devolve o objeto.
 - Supabase: `apikey` e `Authorization: Bearer` leem o token de um parâmetro do sistema Secreto. Operadores JSON no `select` e filtro com aspas: KB-16, seção 7.
 
@@ -484,4 +484,4 @@ try {
 13. **Ação destrutiva por conveniência**: "Remover negócio" apaga histórico. Mover e perder quase sempre basta.
 14. **Nome de automação repetido**: o import bloqueia. Use nomes únicos e descritivos.
 15. **Pergunta ao lead fora do padrão**: Entrada do usuário gravando em campo do CRM, com a pergunta dentro dela, ou sem a saída "caso o usuário não responda".
-16. **Ferramenta MCP com caminho que não termina em "Retornar resultado da tool"**: a execução quebra e o agente recebe os parâmetros Texto lidos no fluxo, tokens incluídos. Token vai em parâmetro Secreto.
+16. **Ferramenta MCP com caminho que não termina em "Retornar resultado da tool"**, inclusive as saídas de erro: o agente não recebe a resposta prevista. Todo caminho termina no retorno com texto fixo, e token vai em parâmetro Secreto.

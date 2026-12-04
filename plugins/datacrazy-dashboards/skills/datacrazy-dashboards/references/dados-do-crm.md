@@ -22,7 +22,7 @@ projetos combinam as fontes e o que já enganou.
 | Ligação conversa ↔ lead | `contact.contactId` da conversa = contato do lead (Base A) ou MCP `conversation_list` com `leadId` (Base B) | em memória, pelo índice | — |
 | Mensagens (tempos, disparo, resposta, "SAIR") | REST `/conversations/{id}/messages` | 1 req por conversa, **só de quem mudou**, com teto por rodada | devolve só as **20 últimas** e ignora `take`/`skip`; é a única com `erroCode`/`errorMessage` |
 | Mensagens com atendente e paginadas | MCP `conversation_messages_list` | Base B, `limit 1000` | o MCP não traz o código de erro |
-| Histórico do lead (distribuição de vendedor, tag com data, movimentação) | REST `/leads/{id}/history` | 1 req por lead, com filtro de quem precisa | tudo numa página, teto de 100 eventos (os mais recentes); qualquer `skip`/`take` devolve vazio |
+| Histórico do lead (distribuição de vendedor, tag com data, movimentação) | REST `/leads/{id}/history` | 1 req por lead, com filtro de quem precisa | sem parâmetro, só os 100 eventos mais recentes; `?take=500&skip=N` traz o resto (medido em 21/10/2026; ver datacrazy-api, seção 4) |
 | Atendentes | `/accounts/company-users`, `/crm/attendants`, `/messaging/attendants` | costurar pelo `userId`; e-mail liga ao login | dois ids por pessoa (CRM × multiatendimento) |
 | Departamentos e membros | `/messaging/departments`, `/messaging/departments/attendants/{id}/attendants` | a cada rodada (~30 s) | `DELETE + INSERT` dos vínculos deixa o departamento vazio por um instante |
 | Conexões (números de WhatsApp) | `/instances` | 1 req por rodada | `config` traz token do provedor: descarte; `config.wabaId` = API Oficial |

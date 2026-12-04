@@ -1,6 +1,6 @@
 ---
 name: datacrazy-api
-description: Consumir a API do CRM Datacrazy (REST api.g1.datacrazy.io e MCP) sem estourar limite, sem perder registro e sem gastar requisição à toa. Use sempre que for escrever ou revisar código que lê do Datacrazy — sync, ingestão, ETL, relatório, dashboard, cache local, Postgres/Neon/Supabase alimentado pelo CRM — ou quando aparecer 429, "Timeout after 60000ms", página vazia, carga completa faltando registros, count travado em 999, skip, take, paginação, rate limit, cota por rota, histórico de lead, mensagens de conversa, erroCode, impulsos/boosts e disparo em massa, rastro de campanha na conversa (campaign_event_trigger), filtros de /businesses, agente de IA (agentic, MCP próprio e structuredContent), consumo/estimativa de requisições, GitHub Actions, cron ou tarefa agendada chamando o CRM. Reúne o que foi medido em duas bases reais (set–out/2026); para montar painéis e regras de medição, use junto a datacrazy-dashboards.
+description: Consumir a API do CRM Datacrazy (REST api.g1.datacrazy.io e MCP) sem estourar limite, sem perder registro e sem gastar requisição à toa. Use sempre que for escrever ou revisar código que lê do Datacrazy — sync, ingestão, ETL, relatório, dashboard, cache local, Postgres/Neon/Supabase alimentado pelo CRM — ou quando aparecer 429, "Timeout after 60000ms", página vazia, carga completa faltando registros, count travado em 999, skip, take, paginação, rate limit, cota por rota, histórico de lead, mensagens de conversa, erroCode, impulsos/boosts e disparo em massa, rastro de campanha na conversa (campaign_event_trigger), filtros de /businesses, MCP próprio e structuredContent, análises de consumo do agente de IA, consumo/estimativa de requisições, GitHub Actions, cron ou tarefa agendada chamando o CRM. Reúne o que foi medido em duas bases reais (set–out/2026); para montar painéis e regras de medição, use junto a datacrazy-dashboards.
 ---
 
 # API Datacrazy: como consumir
@@ -23,27 +23,14 @@ use a skill **datacrazy-dashboards**.
   10 pontos comparados entre host interno e prefixo público, respostas idênticas.
 - MCP: `https://mcp.g1.datacrazy.io/api/mcp` (mesma chave). Também expõe ferramentas de **escrita**
   (criar/mover/ganhar negócio, enviar mensagem, excluir): relatório usa só `*_list` / `*_get`.
-- **Agente de IA (`https://agentic.g1.datacrazy.io/api/agentic`)**: agentes e bases **aceitam a chave da
-  API** com os cabeçalhos `x-hostname: https://crm.datacrazy.io`, `x-language: pt`,
-  `x-timezone: America/Sao_Paulo` (medido em 08 e 14/10/2026, Base A). Rotas conferidas:
-  - `GET /agents`, `GET /agents/{id}` (com `knowledgeBases`, `tools` e `properties`), `POST /agents` (201)
-    com `{name, description, systemPrompt, model, temperature, type, graphEngine, properties, knowledgeBaseIds}`;
-  - `GET/POST /knowledge-bases` (`{name, description}`, 201), `GET /knowledge-bases/{id}/documents`, envio de
-    arquivo em `POST /knowledge-bases/{id}/documents/upload` (multipart, campo `file`; `.txt` vira `completed`
-    em segundos). `POST …/documents` dá 404;
-  - `GET /tools` (ferramentas de conexões MCP externas) e `GET /tools/internal` (as do CRM, **incluindo
-    as automações com gatilho MCP Server Tool**, pelo nome). Ferramenta interna entra no agente por
-    `properties.internalTools: ["nome_da_tool"]`; `GET /mcp-connections` dá 500.
-  - **Análises do agente aceitam a chave** (medido em 22/10/2026, Base A), com `?startDate=AAAA-MM-DD&endDate=…`:
-    `GET /analytics/{agentId}/executions` (totais, `avgTokensPerExecution`, tendência),
-    `/consumption` (`dailyUsage` por dia), `/tools` (chamadas por ferramenta), `/conversations`, `/overview`
-    e `/recent` (`items` com `crazyTokens`, `promptTokens`, `completionTokens`, `cachedTokens`,
-    `reasoningTokens`, `stepCount`, `toolCount`, `toolsProvided`; 15 por página, `hasMore`; `limit`/`take`
-    quebram a rota). `/analytics/agents/{id}/…` dá 404. Execuções chamadas por automação
-    (`agent-completion-ai`) entram. A tela Análises do CRM só mostra dados com a empresa certa selecionada
-    no navegador; pela API esse risco não existe.
-  - Escrita no agente: `PUT /agents/{id}` com o corpo inteiro (`toolIds`, `knowledgeBaseIds`, `properties`…);
-    `PATCH` dá 404.
+- **Agente de IA (`https://agentic.g1.datacrazy.io/api/agentic`)**: aceita a **chave da API** com os cabeçalhos
+  `x-hostname: https://crm.datacrazy.io`, `x-language: pt`, `x-timezone: America/Sao_Paulo`. Para **ler** em
+  relatório e painel, use as análises (medido em 22/10/2026, Base A), com `?startDate=AAAA-MM-DD&endDate=…`:
+  `GET /analytics/{agentId}/executions` (totais, `avgTokensPerExecution`), `/consumption` (`dailyUsage`),
+  `/tools`, `/conversations`, `/overview` e `/recent` (`crazyTokens`, `promptTokens`, `cachedTokens`, `toolCount`,
+  `source`; **15 por página** com `hasMore`; `limit`/`take` diferentes quebram a rota). Execuções do
+  `agent-completion-ai` entram. Rotas de agentes, bases, ferramentas, console e escrita (`PUT` parcial), e como
+  o agente se comporta: skill **datacrazy-agentes** (fonte única).
 - **MCP próprio chamado pelo agente** (ex.: matrícula da Base A): `structuredContent` precisa ser
   **objeto** — devolva `{ sites: [...] }`, não o array solto. Array quebrou o agente em 10/2026; um guarda
   que embrulha qualquer lista evita a regressão.
@@ -107,9 +94,16 @@ As rotas `/boosts*` não publicam os cabeçalhos de cota: o limite fica no valor
 
 ## 4. Rotas com comportamento próprio
 
-- **`/leads/{id}/history`**: tudo numa página; **qualquer** `skip`, `take`, `limit` ou `page` devolve
-  vazio. Teto de **100 eventos (os mais recentes)** — em cliente com muitos pedidos, eventos antigos
-  (como a distribuição de vendedor) somem. Eventos úteis: `conversation-attendant-changed`
+- ⛔ **Rotas de conversa em lote** (`/messaging/conversations/department`, `change-attendant`,
+  `start-automation`, `finish-all`): **`"filter": {}` vale para TODAS as conversas da conta** e passa por cima de
+  `conversationsId` (medido em 09/11/2026: 8 IDs + filtro vazio moveram cerca de 6.500 conversas, mesmo com a
+  resposta em timeout). Nunca mande lote com `filter` vazio; para departamento, uma conversa por vez em
+  `POST /messaging/conversations/{id}/department/{departmentId}`.
+- **`/leads/{id}/history`**: sem parâmetro, devolve só os **100 eventos mais recentes** — em cliente com
+  muitos pedidos, eventos antigos (como a distribuição de vendedor) somem. Com **`?take=500&skip=N`** vem o
+  resto (medido em 21/10/2026: leads com 383 eventos vieram inteiros); `page`, `offset` e `limit` são
+  ignorados. Houve medição anterior em que `skip`/`take` devolveram vazio: confira num lead com mais de 100
+  eventos (a soma das páginas tem que passar de 100) antes de depender disso numa carga. Eventos úteis: `conversation-attendant-changed`
   (`parameters.instanceName`, `attendantName`, `sessionName` da distribuição automática ou nulo quando
   manual), `business-attendant-changed`, `lead-tag-added`, `business-moved`.
 - **Mensagens**: REST `/conversations/{id}/messages` devolve só as **20 últimas** e ignora `take`,

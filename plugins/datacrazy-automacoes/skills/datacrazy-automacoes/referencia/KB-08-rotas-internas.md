@@ -359,10 +359,11 @@ Resposta: o array das etapas criadas, cada uma com o `id` e o `index`.
 | GET | `/crm/flows/{id}/versions/{versão}` | Blocos e anotações da versão ✅ | — |
 | PATCH | `/crm/flows/{id}/versions/{versão}` | **Salva a versão**: é o botão Salvar do editor ✅ ⚠️ | `{ "blocks": [], "notes": [] }`, no formato do GET da versão |
 | POST | `/crm/flows/{id}/versions/{versão}/block` | Cria um bloco e devolve o `id` ✅ ⚠️ | `{ "type", "presentation", "options" }` |
+| POST | `/crm/files/upload/file/flow/flow-attachments?sourceId={id da automação}` | Sobe o arquivo do bloco Arquivo anexo e devolve a `url` no CDN ✅ (KB-11) | multipart, campo `file` |
 | POST | `/crm/flows/{id}/versions/{versão}/blocks/paste` | Cola blocos ✅ ⚠️ | a confirmar |
 | GET | `/crm/flows/{id}/versions/{versão}/datasources/{nome}` | Amostra da fonte de dados ✅ | — |
 | GET | `/crm/flows/{id}/versions/{versão}/metrics` · `/logs` | Contadores e logs. Nos eventos de erro, os logs trazem `statusCode`, `url` e o corpo do erro ✅ | — |
-| GET | `/crm/flow-sessions/{id}/history` · `/details` | Histórico e detalhes de uma sessão. `/details` traz fontes de dados, resultado da tool MCP e os campos adicionais **com o valor real**: mascare antes de exibir ✅ | — |
+| GET | `/crm/flow-sessions/{id}/history` · `/details` | Histórico e detalhes de uma sessão. `/details` traz fontes de dados, resultado da tool MCP e dados internos da sessão: filtre só os campos de que precisa ✅ | — |
 | POST | `/crm/flow-sessions/{id}/reprocess` | Reprocessa uma sessão ⚠️ | — |
 | GET · POST | `/crm/flows/parameters` · `/crm/flows/parameters/resolve` | Parâmetros de fluxo | — |
 | POST | `/crm/flows/{id}/versions/{versão}/export-automation` | Exporta o JSON, com o que o usuário editou na tela ✅ | — |
@@ -400,8 +401,12 @@ Resposta: o array das etapas criadas, cada uma com o `id` e o `index`.
 
 - O PATCH altera a automação **em produção**: se ela está ativa, a próxima execução já usa a versão nova.
 - Para desfazer, mande o backup no mesmo PATCH.
+- ⚠️ **O `id` do bloco é único na conta inteira**, não por automação. Bloco novo leva `crypto.randomUUID()` ou o `id` devolvido pelo `POST …/block`; nunca copie um `id` de outra automação ou de um exemplo. Com `id` repetido, o PATCH dá erro (400/500) **e grava pela metade** (medido em 17/11/2026): as mudanças nos blocos existentes entram, os blocos novos não, e sobra `nextBlockId` apontando para bloco que não existe numa automação ativa. Depois de um PATCH com erro, mande o backup e procure ligações quebradas antes de qualquer outra coisa.
+- ⚠️ **Preserve os `id`s dos blocos existentes.** Recriar todos os blocos com `id`s novos deixa **órfãs** as sessões paradas no meio do fluxo (espera, entrada do usuário, "usuário parou de responder"): elas apontam para blocos que não existem mais e não continuam (medido em 26/10/2026). Para mudar o fluxo, crie só os blocos novos e troque a ligação do bloco anterior. Antes de aplicar em automação ativa, olhe `/metrics`: com sessões em espera, aplique fora do horário ou planeje reiniciá-las (reiniciar sessão de disparo manda mensagem de verdade).
+- **Espere de 60 a 90 s depois do PATCH** (ou de ativar) antes de disparar o teste: nos primeiros segundos, o gatilho ainda roda a versão antiga em cache e pode parar no 1º bloco sem erro (medido em 30/11/2026).
+- ⚠️ **Republicar uma automação de ferramenta** (gatilho MCP Server Tool) **tira a ferramenta dos agentes** que a usavam (medido em 24/11/2026): ela some de `properties.internalTools` do agente. Desligar a automação não desvincula. Depois de todo PATCH de ferramenta, vincule de novo nos agentes e confira com `GET /agents/{id}`.
 - Para diagnosticar sem mexer: `/logs` mostra o `statusCode`, a `url` e o corpo dos erros de API; `…/datasources/{nome}` mostra a amostra da fonte de dados.
-- ⚠️ `/crm/flow-sessions/{id}/details` traz os campos adicionais e parâmetros Texto lidos no fluxo com o **valor real**, tokens incluídos. Mascare antes de mostrar, copiar ou gravar. Parâmetro **Secreto** não entra na sessão (medido em 08/10/2026, KB-03, seção 4.2).
+- ⚠️ **A IA não pode ter acesso a segredo.** Em `/crm/flow-sessions/{id}/details`, nos logs e nas execuções, filtre só os campos de que precisa; nunca imprima o objeto inteiro. Se aparecer valor de campo da empresa: não repita, não grave, não use; pare e avise. Token vai em parâmetro **Secreto** (KB-03, seção 4.2).
 
 **Não use (⛔)**: `/crm/integrations…`, `/crm/import-export…`, `/crm/importations…`, `/crm/google-calendar…`, `/crm/device-notifications…`, `/crm/notifications…` (são do usuário logado), `/crm/sync…`.
 
@@ -417,7 +422,7 @@ Lido do código da tela e testado com a chave de API em 11/10/2026. Leitura e cr
 | PUT ⚠️ | `/crm/additionalFields/{id}` | Edita nome, descrição e valor | mesmo corpo |
 | DELETE ⛔ | `/crm/additionalFields/{id}` | Exclui | — |
 | GET ✅ | `/crm/additionalFields/{id}/flows-using` | Fluxos que usam o parâmetro: `{ flows: [{ id, name, active, blocksCount }], totalBlocks }` | — |
-| GET ✅ | `/crm/additionalFields/system-parameters/export` | `{ data: { additionalFields: [ … ] } }` **com o valor em claro** dos parâmetros Texto. **Secreto fica fora** do arquivo, e nenhum item leva `additionalConfigs` (25/11/2026) | — |
+| GET ✅ | `/crm/additionalFields/system-parameters/export` | `{ data: { additionalFields: [ … ] } }` com os valores; nenhum item leva `additionalConfigs` (25/11/2026). ⛔ para a IA: migrar parâmetros entre contas é com a pessoa, pela tela | — |
 | POST ⚠️ | `/crm/additionalFields/system-parameters/import` | Importa. A tela manda primeiro `{ data: { additionalFields: [ … ], options: { dryRun: true } } }` para pré-visualizar. Sem `dryRun`, cria com valor o que **não existe** e **pula** o que já existe pelo nome, sem sobrescrever: resposta `{ data: { additionalFields: [{ name, exists, imported, id? }], importedCount, skippedCount } }` (25/11/2026) | — |
 
 Corpo da criação e da edição, exatamente como a tela monta:
@@ -442,7 +447,7 @@ Corpo da criação e da edição, exatamente como a tela monta:
 - A tela limita o nome a 26 caracteres e a descrição a 64; a API aceita mais (27 passou). Siga o limite da tela.
 - O **`idDaConta`** não vem na automação nem no lead: a tela usa a empresa logada (`accounts…/companies/{id}`). Pegue da tela uma vez e guarde junto das configurações do cliente.
 - Na **edição de um Secreto**, a tela omite `value` quando o campo fica vazio, para não apagar o segredo. Faça igual.
-- O `GET` de valores e o `export` trazem **o valor real** de parâmetros Texto (tokens incluídos). Mascare antes de exibir ou gravar.
+- ⚠️ **A IA não pode ter acesso a segredo.** Para conferir parâmetros, use a lista (sem valor). Se precisar saber se um está preenchido, filtre só esse parâmetro no `GET` de valores e mostre se tem valor, nunca o valor.
 - O `POST` aceita também `"group": "Nome do grupo"` (a tela não manda; o parâmetro fica no grupo informado).
 - ⛔ **Texto não vira Secreto.** O `PUT` com `additionalConfigs: { secret: true }` num parâmetro Texto devolve 400 `system-parameter-type-cannot-be-changed` e não altera nada (11/10/2026). Para ter o Secreto, crie outro parâmetro (outro nome, ou apague e recrie) e troque o nome nos blocos que o leem. Por isso, **crie token já como Secreto**.
 - O `flows-using` conta só os blocos que usam a interpolação `{nome|additional-field[nome]}`. `session.getAdditionalValue("nome")` no JavaScript não entra na contagem: procure o nome no JSON da versão.
@@ -567,6 +572,8 @@ Na tela, "Público" é visível para quem não é administrador; "Indexado" inde
 | POST | `/messaging/conversations/department` | `{ "conversationsId": [], "departmentId": "", "filter": {} }` |
 | POST | `/messaging/conversations/finish-all` | `{ "conversationsId": [], "filter": {} }` |
 
+> ⛔ **`"filter": {}` vale para TODAS as conversas da conta e passa por cima de `conversationsId`** (medido em 09/11/2026): um `department` com 8 IDs e `filter: {}` deu "Timeout after 60000ms" e, mesmo assim, moveu cerca de 6.500 conversas, tirando todas as filas dos departamentos. Nunca mande rota de lote com `filter` vazio. Para mudar o departamento, use uma conversa por vez: `POST /messaging/conversations/{id}/department/{departmentId}`. Antes de qualquer rota de lote, teste numa conta de teste. Para desfazer, o departamento anterior está nas `histories` (`department-changed`) da rota paginada `GET /messaging/conversations/{id}/messages?take=200&skip=N`.
+
 > ⚠️ `start-automation` responde `null` e **não dispara** automação com gatilho "Iniciado por outra automação" (24/10/2026). Qual gatilho ela aciona ainda não foi medido: antes de usar em lote, teste com uma conversa e confira se a automação de destino abriu sessão. Para testar um subfluxo, crie um gatilho de teste (ex.: mensagem recebida "#comando" → Iniciar outra automação).
 
 **Mensagens**
@@ -673,4 +680,4 @@ O canvas de entrega já aponta rota interna como **erro**, com o endereço novo 
 7. **Usar rota de `accounts`, `agentic` ou `mcp`** em automação.
 8. **Ler a resposta sem conferir** o formato na inspeção da sessão: as rotas internas não têm contrato publicado.
 9. **PATCH da versão sem backup**: altera a automação em produção, e sem a cópia não há o que restaurar.
-10. **Exibir `/flow-sessions/{id}/details` sem mascarar**: os campos adicionais vêm com o valor real.
+10. **Imprimir `/flow-sessions/{id}/details` inteiro**: filtre só os campos de que precisa (a IA não pode ter acesso a segredo).
