@@ -248,8 +248,7 @@ Caminhos relativos a `https://api.g1.datacrazy.io/api/v1`. `{id}` e afins vão n
 | GET · POST · PUT · DELETE | `/crm/business-loss-reasons` · `/{id}` | Motivos de perda (DELETE ⚠️) |
 | GET · POST · PATCH · DELETE | `/crm/segments` · `/crm/segments/{id}` | Segmentos salvos (DELETE ⚠️) |
 | GET | `/crm/additionalFields` · `/{id}` · `/groups` · `/{id}/flows-using` · `/{id}/usage` · `/{id}/statistics` | Campos adicionais, parâmetros do sistema (`filter[entity]=company`), uso e preenchimento (seção 5.1.2) |
-| GET · POST · PUT · DELETE | `/crm/additional-fields/{entidade}/{…}` | Valores de campos adicionais. Parâmetros do sistema: `/crm/additional-fields/company/{idDaConta}` (seção 5.1.1) |
-| GET · POST | `/crm/additionalFields/system-parameters/export` · `/import` | Exporta · importa os parâmetros do sistema em JSON (a tela usa; escrita ⚠️) |
+| GET · POST · PUT · DELETE | `/crm/additional-fields/{entidade}/{…}` | Valores de campos adicionais. Parâmetros do sistema: criar e trocar valor (seção 5.1.1); a IA não lê o valor |
 | GET · POST · PUT · DELETE | `/crm/attachments/{entidade}/{id}` · `/{anexoId}` | Anexos de lead ou negócio (DELETE ⚠️) |
 | GET | `/crm/history` · `/crm/history/{id}` | Histórico |
 | POST · PUT | `/crm/history/{…}/{…}/note` · `/crm/history/note/{id}` | Cria · edita anotação |
@@ -417,12 +416,10 @@ Lido do código da tela e testado com a chave de API em 11/10/2026. Leitura e cr
 | Método | Caminho | Faz | Corpo |
 |---|---|---|---|
 | GET ✅ | `/crm/additionalFields?filter[entity]=company&take=500` | Lista os parâmetros (sem valor) | — |
-| GET ✅ | `/crm/additional-fields/company/{idDaConta}?take=500` | Valores: `data[]` com `additionalField`, `value`, `valueNumber`, `valueDate` e `hasSecretValue` | — |
 | POST ✅ ⚠️ | `/crm/additionalFields` | **Cria o parâmetro já com o valor**. Devolve 201 com o parâmetro | ver abaixo |
 | PUT ⚠️ | `/crm/additionalFields/{id}` | Edita nome, descrição e valor | mesmo corpo |
 | DELETE ⛔ | `/crm/additionalFields/{id}` | Exclui | — |
 | GET ✅ | `/crm/additionalFields/{id}/flows-using` | Fluxos que usam o parâmetro: `{ flows: [{ id, name, active, blocksCount }], totalBlocks }` | — |
-| GET ✅ | `/crm/additionalFields/system-parameters/export` | `{ data: { additionalFields: [ … ] } }` com os valores; nenhum item leva `additionalConfigs` (25/11/2026). ⛔ para a IA: migrar parâmetros entre contas é com a pessoa, pela tela | — |
 | POST ⚠️ | `/crm/additionalFields/system-parameters/import` | Importa. A tela manda primeiro `{ data: { additionalFields: [ … ], options: { dryRun: true } } }` para pré-visualizar. Sem `dryRun`, cria com valor o que **não existe** e **pula** o que já existe pelo nome, sem sobrescrever: resposta `{ data: { additionalFields: [{ name, exists, imported, id? }], importedCount, skippedCount } }` (25/11/2026) | — |
 
 Corpo da criação e da edição, exatamente como a tela monta:
@@ -443,7 +440,6 @@ Corpo da criação e da edição, exatamente como a tela monta:
 - Tipos da tela → `type`: Texto `string`, Número `number`, Data `date`, Data e hora `datetime`, Hora `time`, Booleano `boolean` (valor `"true"`/`"false"` em texto), Lista `options` (com `options[]`), **Secreto `string` + `additionalConfigs: { secret: true }`**. Fora do Secreto, mande `additionalConfigs` ausente.
 - O `value` do POST segue as regras de valor da seção 5.1.2 (número como texto, data no formato do campo). ⚠️ **Valor inválido no POST devolve 400, mas o parâmetro é criado vazio mesmo assim** (medido em 25/11/2026): o retry com o mesmo nome dá `already-exists`. Depois de um 400, liste os parâmetros e use `PUT /crm/additional-fields/company/{idDaConta}/{id}` para gravar o valor.
 - Secreto: `PUT` do valor responde 200 com `"value": ""`, e o `GET` também devolve `""`. O segredo só é lido pelo JavaScript (`session.getAdditionalValue`).
-- O `{idDaConta}` da rota de valores **não é conferido**: qualquer id grava no parâmetro da conta da chave (25/11/2026). Mesmo assim, mande o id certo.
 - A tela limita o nome a 26 caracteres e a descrição a 64; a API aceita mais (27 passou). Siga o limite da tela.
 - O **`idDaConta`** não vem na automação nem no lead: a tela usa a empresa logada (`accounts…/companies/{id}`). Pegue da tela uma vez e guarde junto das configurações do cliente.
 - Na **edição de um Secreto**, a tela omite `value` quando o campo fica vazio, para não apagar o segredo. Faça igual.
@@ -498,7 +494,7 @@ Corpo da criação (a tela manda todos; **`type` e `description` são obrigatór
 - Remover ou renomear opção já usada é aceito, e os valores antigos ficam como estavam (`"Quente"` num campo que não tem mais a opção). Antes de renomear opção, regrave os valores.
 - Campo com valor: `type` não muda (`additional-field-type-locked`, `params: { currentType, requestedType }`); `subtype`, `mode` e `max` não mudam (`additional-field-config-locked`, `params: { keys: [...] }`). `format`, `minLength`, `maxLength`, `minValue`, `maxValue` e `validationRegex` mudam, e o que já foi gravado não é revalidado. A tela consulta `/usage` para bloquear antes.
 
-**Valores** (`/crm/additional-fields/{entidade}/{idDoRegistro}/{idDoCampo}`, entidade `lead`, `business` ou `company`; `lead_company` não medido). PUT de lead e negócio ✅ com a chave; o resto 🟡 (só sessão)
+**Valores** (`/crm/additional-fields/{entidade}/{idDoRegistro}/{idDoCampo}`, entidade `lead` ou `business` (o valor de parâmetro do sistema a IA não lê); `lead_company` não medido). PUT de lead e negócio ✅ com a chave; o resto 🟡 (só sessão)
 
 | Método | Faz | Resposta |
 |---|---|---|

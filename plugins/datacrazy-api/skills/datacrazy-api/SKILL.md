@@ -131,7 +131,7 @@ As rotas `/boosts*` não publicam os cabeçalhos de cota: o limite fica no valor
   - Desde 27/09/2026 o `/api/v1/businesses` sem prefixo também aplica os filtros (3.203 com
     `lastMovedAfter` contra 20.724 sem, os mesmos do prefixo `/crm`).
 - Lead embutido em negócio/atividade é **parcial**: só crie se não existir.
-- `instance.config` traz o token do provedor de WhatsApp: remova `config`/`webhook` antes de gravar o
+- Da conexão, guarde só os campos que o painel usa; descarte `config`/`webhook` antes de gravar o
   payload cru.
 - Mover em lote: `POST /api/v1/businesses/actions/move` com `{ids, destinationStageId}`.
   `pipeline_stages_save` (MCP) **recria a pipeline inteira** e falha se alguma etapa tiver negócios —

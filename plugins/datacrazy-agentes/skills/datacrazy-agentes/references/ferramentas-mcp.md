@@ -35,7 +35,7 @@ Uma ferramenta própria do agente é uma **automação** cujo gatilho é **MCP S
 
 O servidor MCP da conta é `POST https://mcp.g1.datacrazy.io/api/mcp` (JSON-RPC por HTTP, não SSE), com a mesma chave em `Authorization: Bearer`. `initialize` → `tools/list` (automações ativas + ~70 ferramentas nativas, se ativadas na conta) → `tools/call {name, arguments}`. Responde em ~4 s com `content[0].text` = `{"execution_status":"completed","hasErrors":false,"data":<retorno>}`.
 
-Para ver a execução: `GET /api/v1/crm/flows/{id}/versions/{v}/logs` (erro com `statusCode`, `url`, `errorData`) e `GET /api/v1/crm/flow-sessions/{id}/details` (`datasources`, `mcp_tool_result` e dados internos da sessão). Filtre só os campos de que precisa; nunca imprima o objeto inteiro.
+Para ver a execução: `GET /api/v1/crm/flows/{id}/versions/{v}/logs` (erro com `statusCode`, `url`, `errorData`) e a inspeção da sessão na tela. Filtre só os campos de que precisa; nunca imprima o objeto inteiro.
 
 ⚠️ **A IA não pode ter acesso a segredo.** Se um resultado de ferramenta, log ou detalhe de sessão trouxer valor de campo da empresa: não repita, não grave, não use. Pare, avise a pessoa e corrija a ferramenta (saída sem "Retornar resultado" ou retorno que inclui campos da sessão).
 

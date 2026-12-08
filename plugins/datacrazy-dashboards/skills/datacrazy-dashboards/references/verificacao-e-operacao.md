@@ -123,7 +123,7 @@ botão, e uma rodada real leva perto de uma hora e gasta a cota da API.
 
 - Token do Datacrazy só do `.env` do projeto, nunca impresso, nunca em linha de comando, nunca colado no
   chat; segredo de CI por stdin.
-- Payload cru do CRM pode trazer token de provedor (`instance.config`): enxugue antes de gravar.
+- Payload cru do CRM: enxugue antes de gravar (guarde só os campos usados).
 - Dado pessoal (nome, telefone, resumo de conversa) só onde o papel precisa; base sintética para teste
   e captura de tela.
 - Credencial de teste (harness) fica no script do projeto; não repita em chat.

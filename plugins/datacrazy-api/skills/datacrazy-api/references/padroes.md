@@ -102,7 +102,7 @@ trate "não está no índice" como "não tem conversa" se `completo`. Medido 04/
 (automação) com 10.786; a soma por conexão fechou sem sobra. A 20 req/min, ~45 req ≈ 2–3 min.
 
 Indexe em memória por `contact.contactId` (mesma chave do `search`) e guarde só os campos usados
-(o payload traz token de instância em `instance.config`).
+(descarte `config` da conexão).
 
 ## 4. Detecção de mudança (gasta /messages só no que andou)
 

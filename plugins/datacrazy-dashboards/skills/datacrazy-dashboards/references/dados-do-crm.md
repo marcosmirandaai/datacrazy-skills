@@ -25,7 +25,7 @@ projetos combinam as fontes e o que já enganou.
 | Histórico do lead (distribuição de vendedor, tag com data, movimentação) | REST `/leads/{id}/history` | 1 req por lead, com filtro de quem precisa | sem parâmetro, só os 100 eventos mais recentes; `?take=500&skip=N` traz o resto (medido em 21/10/2026; ver datacrazy-api, seção 4) |
 | Atendentes | `/accounts/company-users`, `/crm/attendants`, `/messaging/attendants` | costurar pelo `userId`; e-mail liga ao login | dois ids por pessoa (CRM × multiatendimento) |
 | Departamentos e membros | `/messaging/departments`, `/messaging/departments/attendants/{id}/attendants` | a cada rodada (~30 s) | `DELETE + INSERT` dos vínculos deixa o departamento vazio por um instante |
-| Conexões (números de WhatsApp) | `/instances` | 1 req por rodada | `config` traz token do provedor: descarte; `config.wabaId` = API Oficial |
+| Conexões (números de WhatsApp) | `/instances` | 1 req por rodada | descarte `config`; `config.wabaId` = API Oficial |
 | Impulsos | `/crm/boosts`, `/crm/boosts/{id}/metrics`, `/crm/boosts/{id}/leads` | ver `paineis/impulsos.md` | tipo `automation`: status de mensagem e erro vêm nulos |
 | Público do impulso (nomes) | `/tags`, `/pipelines`, `/pipelines/{id}/stages` | só quando o filtro muda | 60 req/min cada (10/10/2026) |
 | Pipelines e etapas | REST `/pipelines` (para em 50) ou MCP `pipeline_list`/`pipeline_stage_list` | cadastro | o mesmo nome de etapa existe em pipelines diferentes |

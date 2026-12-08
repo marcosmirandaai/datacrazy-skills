@@ -542,7 +542,7 @@ Uso real: `GET /instances/{instanceData.id|[Message-1]instanceData.id}` → cond
 
 Criar tag e produto para o lead da sessão: ações nativas `create-tag-action` e `create-product-action`.
 
-Campos adicionais da conta não têm endpoint público. A rota interna `GET /crm/additionalFields`, no mesmo endereço, lista os campos (KB-08). ✅ Para só os parâmetros do sistema (o antigo campo da empresa), use `filter[entity]=company`: `entity=company`, sem `filter[…]`, é ignorado (medido em 05/10/2026). Os outros valores são `lead`, `lead_company` e `business`. A tela de Parâmetros do sistema lê os valores em `GET /crm/additional-fields/company/{idDaConta}` (08/10/2026); parâmetro Secreto não deve vir com o valor.
+Campos adicionais da conta não têm endpoint público. A rota interna `GET /crm/additionalFields`, no mesmo endereço, lista os campos (KB-08). ✅ Para só os parâmetros do sistema (o antigo campo da empresa), use `filter[entity]=company`: `entity=company`, sem `filter[…]`, é ignorado (medido em 05/10/2026). Os outros valores são `lead`, `lead_company` e `business`. O valor dos parâmetros do sistema fica fora do alcance da IA: ela não lê nem exporta, só cria e troca (KB-08, seção 5.1.1).
 
 ---
 
