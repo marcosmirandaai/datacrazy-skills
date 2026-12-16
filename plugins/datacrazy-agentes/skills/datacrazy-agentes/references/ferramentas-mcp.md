@@ -9,7 +9,7 @@ Uma ferramenta própria do agente é uma **automação** cujo gatilho é **MCP S
 3. Corpo: blocos nativos (API + Condições) sempre que der; JavaScript só quando precisar (lista na raiz, cálculo, PDF).
 4. **Toda saída termina em "Retornar resultado da tool" com um texto fixo**, inclusive a de erro de cada bloco API e JavaScript e o "nenhuma" das condições. O retorno nunca inclui campos da empresa, e segredo (token, chave) vai em Parâmetro do sistema do tipo **Secreto**. Teste a saída de erro antes de ligar a ferramenta a um agente.
 5. Ative a automação: só ativa ela aparece em `GET /tools/internal` e no `tools/list` do MCP.
-6. Ligue no agente (tela › Ferramentas, ou `properties.internalTools`) e confira com `GET /agents/{id}`.
+6. Ligue no agente (tela: Agente › Ferramentas › Internas, grupo Automações; ou `properties.internalTools`) e confira com `GET /agents/{id}`. Ferramenta de um assunto só pode ir, em vez disso, no "O que carrega" de uma skill (**S2**).
 7. No prompt, a seção "Como preencher as ferramentas" com chamada certa e errada.
 
 ## Interpolação (o erro mais comum)
@@ -49,3 +49,15 @@ Ver o que o agente mandou: Teste ao Vivo › aba Ferramentas › "Chamada N" (Pa
 ## Ferramentas que mexem na conversa
 
 Transferir ou tirar o agente, transferir para outro agente e a transferência nativa têm regras próprias: **P3**, **C6** e **C8** em [armadilhas.md](armadilhas.md).
+
+## Antes de montar uma automação, veja se já existe (dez/2026)
+
+| Precisa de | Já existe |
+|---|---|
+| Consultar ou alterar lead, negócio, tag, atividade, produto do CRM | Ferramenta interna do CRM (`GET /tools/internal`); escolha só Leitura e a Ação do assunto (**F5**) |
+| Consultar o catálogo de produtos | `product_list` / `product_get` e coleções (`product_collection_*`), sem subir arquivo na base |
+| Agenda Google ou e-mail | Conector Google Calendar / Gmail (**F6**) |
+| Sistema externo com servidor MCP próprio | Servidor MCP externo ligado ao agente (**F6**) |
+| Pesquisar na internet · gerar PDF a partir de texto | Nativas Busca na Web · Texto para PDF |
+
+Automação MCP continua sendo o caminho quando a ação precisa de regra própria, de vários passos, de mensagem antes da transferência (P3), de segredo guardado em Parâmetro do sistema ou de retorno controlado (F3).

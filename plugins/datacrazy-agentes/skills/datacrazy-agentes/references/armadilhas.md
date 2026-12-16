@@ -32,8 +32,8 @@ Quando a ferramenta de transferência invoca o agente de destino, A → B → A.
 **C7 · Conversa finalizada que recebe mensagem reabre sem atendente.** 🟡 nov/2026
 As automações de entrada pegam a mensagem. Para testar o agente, deixe a conversa aberta.
 
-**C8 · No modo invocado (sub-agente) faltam ferramentas.** ✅ out/2026
-Ferramenta com parâmetro de sessão Conversa (`includeConversationId: true`) responde `Tool '<nome>' not found` no console (`/completions`) e no Invocar Agente. A transferência nativa do agente (`properties.behaviors.transfer_attendants`) também não chega ao modelo. No sub-agente, transfira pela automação (Ações → Transferir atendente); no console, use uma ferramenta de teste sem parâmetro de sessão.
+**C8 · No agente invocado (bloco Invocar Agente) faltam ferramentas.** ✅ out/2026
+Ferramenta com parâmetro de sessão Conversa (`includeConversationId: true`) responde `Tool '<nome>' not found` no console (`/completions`) e no Invocar Agente. A transferência nativa do agente (`properties.behaviors.transfer_attendants`) também não chega ao modelo. No agente invocado, transfira pela automação (Ações → Transferir atendente); no console, use uma ferramenta de teste sem parâmetro de sessão. As execuções do Invocar Agente aparecem com `source: "sub-agent"`, mas isso **não** é o Sub-agente nativo de dez/2026 (**S1**).
 
 ## Prompt
 
@@ -69,15 +69,38 @@ Em `GET /tools/internal` e no `tools/list` do MCP. Desligada, some da lista de e
 Inclusive a de erro de cada bloco API e JavaScript e o "nenhuma" das condições. O retorno nunca inclui campos da empresa; segredo vai em Parâmetro do sistema do tipo Secreto. Teste a saída de erro antes de ligar a ferramenta a um agente.
 
 **F4 · A IA não pode ter acesso a segredo.** ✅ regra da casa, dez/2026
-Se um resultado de ferramenta, log ou detalhe de sessão trouxer valor de campo da empresa: não repita, não grave, não use. Pare, avise a pessoa e corrija a ferramenta. Ao inspecionar sessões, logs e execuções, filtre os campos necessários em vez de imprimir o objeto.
+Se um resultado de ferramenta, log ou detalhe de sessão trouxer valor de campo da empresa: não repita, não grave, não use. Pare, avise a pessoa e corrija a ferramenta. Ao inspecionar sessões, logs e execuções, filtre os campos necessários em vez de imprimir o objeto. Vale também para a configuração de servidor MCP externo e de conector: a credencial é preenchida pela pessoa na tela, e a IA não a pede, não a lê e não a repete.
+
+**F5 · Ferramenta interna tem rótulo de risco: o agente de atendimento só recebe Leitura e a Ação do assunto.** 🟡 dez/2026
+`GET /tools/internal` › `metadata.category`: em dez/2026, 51 Leitura, 60 Ação e 15 Destrutiva, inclusive ferramentas que criam e alteram **automações**, **agentes**, **skills** e **bases**. Agente que fala com cliente não recebe Destrutiva nem ferramenta de agentes, skills, bases ou automações: uma conversa pode levá-lo a apagar ou reescrever cadastro. 18 ferramentas têm `require_approval: "always"` (as exclusões, `flow_create`, `flow_update`, `agent_update`); o que essa aprovação faz numa conversa **não foi medido**: não conte com ela como trava. `flow_create` e `flow_update` gravam versão **inativa** (a em uso não muda).
+
+**F6 · Conector e servidor MCP externo agem fora do CRM.** 🟡 dez/2026
+Gmail envia e responde e-mail; Google Calendar cria, edita e apaga evento; um servidor MCP externo faz o que o servidor fizer. Nada disso passa por automação, então não há "Retornar resultado" com texto fixo (F3) nem log de fluxo. Antes de ligar: trava de teste (O1), ligar só as ferramentas que o agente usa e testar no Teste ao Vivo (Parâmetros e Resultado).
+
+## Base de conhecimento
+
+**K1 · Correção feita na tela tem que voltar para a fonte.** 🟡 dez/2026
+Desde dez/2026 a tela abre o documento da base, edita o Markdown e reprocessa ao salvar, e `GET /knowledge-bases/{id}/documents/{docId}/content` devolve o texto. A fonte da KB continua no repositório: antes de reenviar um documento, leia o conteúdo atual e traga para a fonte o que foi corrigido na tela; senão o envio apaga a correção.
+
+## Skills e sub-agentes
+
+**S1 · Sub-agente nativo não é o bloco Invocar Agente.** 🟡 dez/2026 (tela e API, sem execução medida)
+Agente › Sub-agentes: nome, "Quando <agente> deve chamar" (até 300 caracteres), modelo, ferramentas, conhecimento e instruções próprios. **Nunca fala com o cliente**: o agente principal o chama, recebe o resultado e responde. Na API é um agente com `parentAgentId` e `whenToUse` (`GET /agents/{id}/sub-agents`). Ainda não medido: o `source` das execuções dele, se ferramentas com sessão Conversa funcionam nele (C8) e quanto custa por chamada. Até medir, teste o caminho inteiro numa conversa de teste antes de depender dele.
+
+**S2 · O agente decide carregar a skill só pelo nome e pelo "quando usar".** 🟡 dez/2026 (tela)
+As instruções e o que a skill carrega (ferramentas e bases) só entram quando o agente a carrega. Escreva o "quando usar" como a **situação da conversa** ("o cliente pede segunda via de boleto"), não como passo a passo, com até 300 caracteres (a tela aceita 1.000, a ferramenta interna, 300). Tom de voz e regras gerais ficam nas Instruções do agente: a skill não as repete. Ainda não medido: quanto a skill economiza por execução e como o agente se comporta quando a skill certa não carrega. Meça pelas execuções (`toolsProvided`, `crazyTokens`) antes e depois.
 
 ## Operação
 
 **O1 · Trocar o agente de uma automação ativa vale na hora para clientes reais.** ✅ nov/2026
 Ordem: (1) trava por tag de teste, (2) conferir, (3) só então trocar o agente ou a lógica. Depois, olhe as execuções do agente atrás de conversa real atingida.
 
-**O2 · Follow-up nativo conta tempo corrido.** 🟡 out/2026
-`properties.behaviors.followup` manda de madrugada. Para prospecção, desligue e faça por automação (receita no KB-18 da `datacrazy-automacoes`).
+**O2 · Follow-up nativo conta tempo corrido e não sabe se a conversa acabou.** ✅ out–dez/2026
+`properties.behaviors.followup` manda de madrugada. Medido em dez/2026 (36 follow-ups de uma conta): saiu depois de execução `resolutionStatus: "resolved"` (paciente disse "ok, obrigado") e depois de `handoff_requested` (por cima do humano). As cadências (`followup_cadences`, minutos) contam a partir da última mensagem e acumulam (60, 180, 420, 1440 → +1 h, +4 h, +11 h, +35 h); depois do último, `followup_final.mode: "finish"`. O modelo recebe só `[SYSTEM: Customer has been inactive. Generate a follow-up message…]`: não há "pular", e resposta vazia vira P1. Também não agenda data combinada ("me chama segunda").
+- Na tela (dez/2026) cada cadência escolhe **Mensagem padrão**, **Instrução** (texto livre) ou **Ferramenta** (executa uma ferramenta ligada). Nenhuma das três decide se o follow-up é necessário.
+- **Follow-up só quando precisa:** desligue o nativo e faça por automação. O agente chama uma ferramenta MCP "agendar retorno" só quando há pendência (horário oferecido, dado pedido) ou retorno combinado; um JavaScript converte o "quando" relativo em data dentro do horário de atendimento (o agente calcula data mal); a mensagem sai agendada (`scheduledDate`) e uma automação de mensagem recebida cancela as agendadas. Conversa resolvida não chama a ferramenta e fica sem follow-up.
+- 🟡 dez/2026: com o follow-up desligado, execução `resolved` tira o agente da conversa; a entrada precisa recolocá-lo quando o contato voltar.
+- Para ler: execuções com `source: "followup"` em `GET /analytics/{agentId}/recent?skip&take` (`page` repete a 1ª página); o texto está em `GET /analytics/executions/{id}` › `outputText`, e a instrução em `inputText`.
 
 **O3 · O PUT do agente é parcial; faça backup antes.** ✅ out/2026
 Só os campos enviados mudam. Se mandar de volta o objeto lido inteiro, tire `whenToUse` e `parentAgentId` (🟡 nov/2026: "Only a sub-agent has a when-to-use"). `properties` é substituído como um bloco.

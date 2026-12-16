@@ -4,7 +4,11 @@
 //   node agente.mjs --env <arquivo .env> listar
 //   node agente.mjs --env <arquivo .env> ler <agentId>                  # imprime resumo e salva backup
 //   node agente.mjs --env <arquivo .env> modelos
-//   node agente.mjs --env <arquivo .env> ferramentas                     # GET /tools/internal (só automações ativas)
+//   node agente.mjs --env <arquivo .env> ferramentas [--grupo flows]     # GET /tools/internal: tipo (Leitura/Ação/Destrutiva), risco, aprovação
+//   node agente.mjs --env <arquivo .env> skills                          # skills da empresa
+//   node agente.mjs --env <arquivo .env> subagentes <agentId>
+//   node agente.mjs --env <arquivo .env> conectores [agentId]            # Google Calendar / Gmail: da empresa ou ligados ao agente
+//   node agente.mjs --env <arquivo .env> mcp                             # servidores MCP externos e ferramentas externas (sem URL nem cabeçalhos)
 //   node agente.mjs --env <arquivo .env> execucoes <agentId> [--dias 1] [--paginas 4]
 //   node agente.mjs --env <arquivo .env> execucao <executionId>
 //   node agente.mjs --env <arquivo .env> prompt <agentId> <arquivo.md> [--aplicar]
@@ -26,10 +30,11 @@ const envPath = opt("--env");
 const pastaBackup = opt("--backup");
 const dias = Number(opt("--dias", "1"));
 const paginas = Number(opt("--paginas", "4"));
+const grupo = opt("--grupo");
 const aplicar = flag("--aplicar");
 const [cmd, a1, a2] = args;
 
-if (!envPath || !cmd) { console.error("Uso: node agente.mjs --env <arquivo .env> [--backup <pasta>] <listar|ler|modelos|ferramentas|execucoes|execucao|prompt> …"); process.exit(1); }
+if (!envPath || !cmd) { console.error("Uso: node agente.mjs --env <arquivo .env> [--backup <pasta>] <listar|ler|modelos|ferramentas|skills|subagentes|conectores|mcp|execucoes|execucao|prompt> …"); process.exit(1); }
 
 function lerChave(arquivo) {
   const linha = fs.readFileSync(arquivo, "utf8").split(/\r?\n/).find(l => /^\s*DATACRAZY_API_KEY\s*=/.test(l));
@@ -89,11 +94,20 @@ function resumo(ag) {
     promptCaracteres: (ag.systemPrompt ?? "").length,
     bases: (ag.knowledgeBases ?? []).map(b => b.name ?? b.id),
     ferramentasInternas: p.internalTools ?? [],
+    ferramentasExternas: (ag.tools ?? []).map(nomeDe),
+    skills: (ag.skills ?? []).map(nomeDe),
+    agentePai: ag.parentAgentId ?? undefined, quandoChamar: ag.whenToUse ?? undefined,
+    entenderAudios: p.modelConfig?.understandAudio,
     somenteOuvir: p.conversation?.listen_only, delayMs: p.conversation?.response_delay_ms,
     historico: p.conversation?.max_history_messages,
     followup: p.behaviors?.followup, transferencia: p.behaviors?.transfer_attendants?.enabled,
   };
 }
+const nomeDe = (x) => (typeof x === "string" ? x : x?.name ?? x?.title ?? x?.id);
+const TIPO = { ReadOnly: "Leitura", Actionable: "Ação", Destructive: "Destrutiva" };
+const curto = (s, n) => { const t = String(s ?? "").replace(/\s+/g, " "); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+// Só o host: a URL de um servidor MCP pode trazer credencial no caminho ou na query.
+const hostDe = (u) => { try { return new URL(u).host; } catch { return u ? "‹url›" : undefined; } };
 
 async function principal() {
   if (cmd === "listar") {
@@ -107,8 +121,37 @@ async function principal() {
     const r = lista(await api("GET", "/agents/models"));
     console.table(r.map(m => ({ id: m.value ?? m.id, nome: m.label, provedor: m.provider, custo: m.costTier, parametros: (m.supportedParams ?? []).join(" ") })));
   } else if (cmd === "ferramentas") {
-    const r = lista(await api("GET", "/tools/internal"));
-    console.table(r.map(t => ({ nome: t.name, descricao: String(t.description ?? "").slice(0, 70) })));
+    const todas = lista(await api("GET", "/tools/internal"));
+    const r = grupo ? todas.filter(t => t.metadata?.group === grupo) : todas;
+    console.table(r.map(t => ({
+      nome: t.name, grupo: t.metadata?.group, tipo: TIPO[t.metadata?.category] ?? t.metadata?.category,
+      risco: t.metadata?.riskLevel, aprovacao: t.metadata?.require_approval, descricao: curto(t.description, 50),
+    })));
+    const conta = todas.reduce((m, t) => (m[TIPO[t.metadata?.category] ?? "?"] = (m[TIPO[t.metadata?.category] ?? "?"] ?? 0) + 1, m), {});
+    console.log(`total ${todas.length}:`, conta, "· agente de atendimento: só Leitura e a Ação do assunto (F5).");
+  } else if (cmd === "skills") {
+    const r = lista(await api("GET", "/skills?skip=0&take=100"));
+    if (!r.length) console.log("Nenhuma skill na empresa.");
+    else console.table(r.map(s => ({ id: s.id, nome: s.name, quandoUsar: curto(s.whenToUse ?? s.description, 70), instrucoes: String(s.instructions ?? "").length || undefined })));
+  } else if (cmd === "subagentes") {
+    const r = lista(await api("GET", `/agents/${a1}/sub-agents`));
+    if (!r.length) console.log("O agente não tem sub-agentes.");
+    else console.table(r.map(s => ({ id: s.id, nome: s.name, status: s.status, modelo: s.model, quandoChamar: curto(s.whenToUse, 70) })));
+  } else if (cmd === "conectores") {
+    const conexoes = lista(await api("GET", a1 ? `/integrations/agents/${a1}/connections` : "/integrations/connections"));
+    console.log(a1 ? "Conectores ligados ao agente:" : "Conectores da empresa:");
+    if (!conexoes.length) console.log("  nenhum");
+    else console.table(conexoes.map(c => ({ conector: c.provider ?? c.connection?.provider, status: c.status ?? c.connection?.status })));
+    const tools = lista(await api("GET", "/integrations/tools"));
+    console.table(tools.map(t => ({ conector: t.provider, ferramenta: t.name, descricao: curto(t.description, 60) })));
+  } else if (cmd === "mcp") {
+    const servidores = lista(await api("GET", "/mcp-connections?skip=0&take=50"));
+    console.log("Servidores MCP externos:");
+    if (!servidores.length) console.log("  nenhum");
+    else console.table(servidores.map(s => ({ id: s.id, nome: s.name, host: hostDe(s.url ?? s.serverUrl), status: s.status })));
+    const externas = lista(await api("GET", "/tools"));
+    if (externas.length) console.table(externas.map(t => ({ id: t.id, nome: t.name, descricao: curto(t.description, 60) })));
+    else console.log("Nenhuma ferramenta externa.");
   } else if (cmd === "execucoes") {
     const fim = new Date(Date.now() + 864e5), ini = new Date(Date.now() - dias * 864e5);
     const itens = [];

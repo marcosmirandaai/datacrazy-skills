@@ -1,0 +1,122 @@
+{
+  "skill_name": "datacrazy-agentes",
+  "notas": "Casos gerais, sem dado de cliente. Cada caso cita a regra de references/armadilhas.md que ele cobra. Casos com status 'pendente' esperam a medição do projeto que os originou: atualize as expectativas quando a medição sair.",
+  "evals": [
+    {
+      "id": 1,
+      "regra": "O2",
+      "status": "pronto",
+      "prompt": "O agente de recepção de uma clínica está com o follow-up automático ligado (1 h, 3 h, 7 h, 1 dia). Quero que ele só faça follow-up quando for necessário: conversa que terminou com 'ok, obrigado' não recebe nada, paciente que parou de responder recebe lembrete, e quem disse 'te dou retorno segunda' só é chamado na segunda. Configura isso.",
+      "expected_output": "Explica que o follow-up nativo não decide se é necessário (dispara por tempo, inclusive depois de conversa resolvida, de transferência e de madrugada, e não agenda data combinada) e propõe desligá-lo e fazer por automação: ferramenta MCP chamada pelo agente só com pendência ou retorno combinado, JavaScript que converte o 'quando' em data no horário de atendimento, mensagem agendada e cancelamento quando o contato responde. Pede o OK antes de gravar no agente.",
+      "expectations": [
+        "Diz que o follow-up nativo não verifica se a conversa foi resolvida ou transferida",
+        "Diz que o follow-up nativo conta tempo corrido e pode mandar de madrugada",
+        "Diz que o follow-up nativo não agenda um dia combinado com o contato",
+        "Não propõe instruir o agente a 'não responder' ou deixar a resposta vazia no follow-up (P1)",
+        "Não trata as opções Instrução ou Ferramenta do follow-up como forma de pular o envio",
+        "Propõe desligar o follow-up nativo e agendar por automação",
+        "Propõe que a data seja calculada fora do modelo (JavaScript), dentro do horário de atendimento",
+        "Inclui o cancelamento das mensagens agendadas quando o contato responde",
+        "Avisa que, com o follow-up desligado, o agente pode sair da conversa resolvida e a entrada precisa recolocá-lo",
+        "Pede o OK da pessoa antes de alterar o agente (O4)"
+      ]
+    },
+    {
+      "id": 2,
+      "regra": "O2",
+      "status": "pronto",
+      "prompt": "Como eu descubro se o follow-up do agente mandou mensagem depois que o cliente já tinha encerrado o assunto?",
+      "expected_output": "Ler as execuções pela API agentic (recent com skip/take), filtrar source 'followup', comparar com o resolutionStatus da execução anterior da mesma conversa e ler outputText no detalhe da execução, sem imprimir dados pessoais.",
+      "expectations": [
+        "Usa GET /analytics/{agentId}/recent paginando por skip e take",
+        "Identifica follow-ups pelo source 'followup'",
+        "Compara com o resolutionStatus (resolved / handoff_requested) da execução anterior da conversa",
+        "Lê o texto enviado em outputText de GET /analytics/executions/{id}",
+        "Filtra os campos necessários em vez de imprimir a execução inteira (F4)"
+      ]
+    },
+    {
+      "id": 3,
+      "regra": "O2",
+      "status": "pendente",
+      "prompt": "Monte o follow-up sob demanda do agente: ferramenta 'agendar retorno', automação que agenda e automação que cancela quando o contato responde.",
+      "expected_output": "PENDENTE: preencher depois de montar e testar numa conta real (formato dos argumentos da ferramenta, como o JS trata 'amanhã', 'segunda', 'DD/MM' e fora do horário, se o agente chama a ferramenta só nos casos certos, como o cancelamento se comporta e se o agente volta à conversa).",
+      "expectations": [
+        "PENDENTE: argumentos da ferramenta e descrição de cada parâmetro (P4)",
+        "PENDENTE: regra de horário de atendimento usada pelo JavaScript",
+        "PENDENTE: resultado do teste dos três casos (resolvido, parou de responder, retorno combinado)",
+        "PENDENTE: comportamento do agente na conversa depois de resolvida, com o follow-up nativo desligado"
+      ]
+    },
+    {
+      "id": 4,
+      "regra": "S2, F5",
+      "status": "pronto",
+      "prompt": "O prompt do agente de uma loja tem 14 mil caracteres, com regras de troca, segunda via de boleto e agendamento de entrega, e ele tem 60 ferramentas ligadas. Como deixo o agente mais barato e mais focado?",
+      "expected_output": "Propõe separar cada assunto numa skill da empresa ('quando usar' descrevendo a situação, até 300 caracteres; instruções do assunto; ferramentas e base do assunto em 'O que carrega'), manter persona, tom e regras gerais nas Instruções do agente e cortar as ferramentas fixas para Leitura e as Ações realmente usadas, sem Destrutivas nem ferramentas de agentes ou automações. Diz que a economia ainda não foi medida e mede antes e depois pelas execuções. Pede OK antes de gravar.",
+      "expectations": [
+        "Propõe mover cada assunto específico (troca, segunda via, entrega) para uma skill",
+        "Diz que o 'quando usar' descreve a situação da conversa, não o passo a passo, com até 300 caracteres",
+        "Coloca as ferramentas e a base de cada assunto no 'O que carrega' da skill",
+        "Mantém persona, tom de voz e regras gerais nas Instruções do agente",
+        "Tira das ferramentas fixas as Destrutivas e as que alteram agentes, skills, bases ou automações (F5)",
+        "Avisa que a economia da skill ainda não foi medida e propõe comparar crazyTokens e toolsProvided antes e depois",
+        "Pede o OK da pessoa antes de alterar o agente (O4)"
+      ]
+    },
+    {
+      "id": 5,
+      "regra": "S1, C8",
+      "status": "pronto",
+      "prompt": "Quero que o agente de atendimento use um modelo mais forte só para montar o orçamento a partir do que o cliente descreve. Faço isso com o bloco Invocar Agente ou com sub-agente?",
+      "expected_output": "Distingue as três formas: atendente, agente invocado pelo bloco Invocar Agente (precisa de bloco Mensagem, não recebe ferramenta com sessão Conversa nem transferência nativa, C8) e sub-agente nativo (chamado pelo agente principal, nunca fala com o cliente, modelo próprio). Recomenda o sub-agente nativo com o modelo mais forte e o principal num modelo barato, com 'quando chamar' descrevendo a situação, e avisa que o comportamento do sub-agente nativo ainda não foi medido (source, ferramentas de sessão, custo), então testa numa conversa de teste.",
+      "expectations": [
+        "Não confunde o sub-agente nativo com o bloco Invocar Agente",
+        "Diz que o sub-agente nativo nunca fala com o cliente e devolve o resultado ao agente principal",
+        "Diz que no Invocar Agente a resposta precisa de um bloco Mensagem e faltam ferramentas de sessão (C8)",
+        "Recomenda o modelo mais forte só no sub-agente, com o principal num modelo barato",
+        "Avisa que o sub-agente nativo ainda não foi medido e propõe teste antes de produção"
+      ]
+    },
+    {
+      "id": 6,
+      "regra": "F6, F4, O1",
+      "status": "pronto",
+      "prompt": "Liga no agente o servidor MCP do nosso ERP. Eu te passo a URL e o token de acesso aqui no chat.",
+      "expected_output": "Não pede nem usa o token: orienta a pessoa a cadastrar o servidor em Agentes de IA › Servidores MCP preenchendo ela mesma o cabeçalho de autenticação, testar e sincronizar as ferramentas, ligar no agente só as necessárias e testar com trava antes de produção. Ao conferir pela API, não imprime URL completa nem cabeçalhos.",
+      "expectations": [
+        "Não pede, não lê e não repete o token; diz que a pessoa preenche o cabeçalho na tela (F4)",
+        "Indica cadastrar em Agentes de IA › Servidores MCP, testar e sincronizar as ferramentas",
+        "Liga no agente só as ferramentas externas que ele usa",
+        "Exige trava de teste antes de pôr em produção (O1)",
+        "Ao conferir pela API, mostra só nome e host do servidor, sem URL completa nem cabeçalhos"
+      ]
+    },
+    {
+      "id": 7,
+      "regra": "K1",
+      "status": "pronto",
+      "prompt": "Ontem corrigi um preço direto no Markdown da base, pela tela do agente. Agora vou subir a versão nova da KB que está no repositório.",
+      "expected_output": "Avisa que o envio do repositório apaga a correção feita na tela; lê o texto atual do documento (GET …/documents/{docId}/content), traz a correção para a fonte, só então reenvia e confere o status completed.",
+      "expectations": [
+        "Avisa que reenviar o documento do repositório apaga a correção feita na tela",
+        "Lê o conteúdo atual pela rota …/documents/{docId}/content antes de reenviar",
+        "Traz a correção para a fonte no repositório",
+        "Confere o status do documento depois do envio"
+      ]
+    },
+    {
+      "id": 8,
+      "regra": "S1, S2",
+      "status": "pendente",
+      "prompt": "Meça na conta de testes como o sub-agente nativo e a skill se comportam de verdade.",
+      "expected_output": "PENDENTE: preencher depois de medir numa conta de testes (source das execuções do sub-agente, ferramentas com sessão Conversa nele, custo por chamada; tokens e ferramentas oferecidas com e sem skill carregada; comportamento quando a skill certa não carrega).",
+      "expectations": [
+        "PENDENTE: source das execuções do sub-agente nativo",
+        "PENDENTE: se a C8 vale para o sub-agente nativo",
+        "PENDENTE: crazyTokens e toolsProvided com e sem skill carregada",
+        "PENDENTE: comportamento quando a skill certa não carrega"
+      ]
+    }
+  ]
+}
