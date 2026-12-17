@@ -148,7 +148,7 @@ Todas com `?startDate=AAAA-MM-DD&endDate=AAAA-MM-DD` (ISO aceito):
 | `/analytics/{agentId}/executions/tokens-by-model` | Custo cobrado por modelo |
 | `/analytics/{agentId}/tools` | Chamadas por ferramenta |
 | `/analytics/{agentId}/conversations` | Conversas atendidas |
-| `/analytics/{agentId}/recent?skip=&take=15` | Cada execução: `status`, `source` (`conversation`, `followup`, `sub-agent` = bloco Invocar Agente; o do sub-agente nativo não foi medido), `conversationId`, `crazyTokens`, `totalTokens`, `promptTokens`, `completionTokens`, `cachedTokens`, `reasoningTokens`, `stepCount`, `toolCount`, `toolsProvided`; `hasMore`. **`take` fixo em 15** (outro valor ou `limit` quebra) |
+| `/analytics/{agentId}/recent?skip=&take=15` | Cada execução: `status`, `source` (`conversation`, `followup`, `sub-agent` = bloco Invocar Agente; o do sub-agente nativo não foi medido), `conversationId`, `crazyTokens`, `totalTokens`, `promptTokens`, `completionTokens`, `cachedTokens`, `reasoningTokens`, `stepCount`, `toolCount`, `toolsProvided`, `handoff`, `subAgentTokens`, `subAgentCrazyTokens` e, só em parte das execuções, `resolutionStatus` (`resolved`; 🟡 dez/2026, não vem no detalhe); `hasMore`. **`take` fixo em 15** (outro valor ou `limit` quebra) |
 | `/analytics/executions/{executionId}` | `inputText`, `outputText`, `toolCalls`, `steps[]` (`text`, `tokensIn`) |
 
 `/analytics/agents/{id}/…` dá 404. A tela Análises só mostra dados com a empresa certa selecionada no navegador; pela API o risco não existe.

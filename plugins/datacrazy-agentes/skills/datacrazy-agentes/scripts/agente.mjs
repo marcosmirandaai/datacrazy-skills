@@ -162,6 +162,7 @@ async function principal() {
     }
     console.table(itens.map(e => ({
       id: e.id, quando: e.createdAt ?? e.startedAt, status: e.status, origem: e.source,
+      resolucao: e.resolutionStatus || "", transferiu: e.handoff ? "sim" : "",
       conversa: e.conversationId, crazy: e.crazyTokens, passos: e.stepCount, chamadas: e.toolCount,
       ferramentas: Array.isArray(e.toolsProvided) ? e.toolsProvided.length : e.toolsProvided,
     })));

@@ -80,7 +80,7 @@ Corpos, propriedades e o que dá erro: [references/api-agentic.md](references/ap
 - **Console** (`/completions`): rápido para modelo e prompt, mas sem conversa (C8). `consumedTokens` vem em tokens reais; o cobrado aparece nas execuções, e o console conta como produção.
 - **Teste ao Vivo** (tela): aceita anexo, mostra **Parâmetros e Resultado** de cada chamada de ferramenta e, desde dez/2026, o **Raciocínio** do modelo (por que chamou ou não uma ferramenta, skill ou sub-agente). Pela API exige usuário logado.
 - **Conversa real com lead de teste** (WhatsApp de teste + tag de teste): o único que prova atendente, transferência, "Somente ouvir" e anexo.
-- Depois: `agente.mjs execucoes <id>` → `status`, `origem`, `ferramentas` oferecidas e `crazy` tokens. `invalid_output` → `agente.mjs execucao <execId>` e veja o texto do último passo.
+- Depois: `agente.mjs execucoes <id>` → `status`, `origem`, `resolucao`, `transferiu`, `ferramentas` oferecidas e `crazy` tokens. `invalid_output` → `agente.mjs execucao <execId>` e veja o texto do último passo. O script já filtra os campos: não imprima a execução inteira (F4).
 
 ### "O agente fez X"
 | Sintoma | Veja |
@@ -93,7 +93,7 @@ Corpos, propriedades e o que dá erro: [references/api-agentic.md](references/ap
 | Ferramenta sumiu do agente | F1, F2 |
 | Agente "leu" um documento que não existe | A1 |
 | Agente não reagiu a uma foto | C3, A2 |
-| Mensagem de madrugada | O2 |
+| Mensagem de madrugada ou follow-up depois de conversa encerrada | O2: `execucoes`, origem `followup` logo após `resolucao` `resolved` |
 | Cliente real atendido pela IA durante teste | O1, C4 |
 | Data errada ("hoje é…") | A aba Propriedades (fuso) sumiu em dez/2026: veja a data no "Contexto da Execução" (`inputText` da execução) antes de mexer |
 | Agente apagou ou alterou cadastro sem pedirem | F5 |
@@ -108,4 +108,4 @@ Pesa o modelo (o `gpt-5.6-terra` cobrou ~6,5× os tokens reais), as ferramentas 
 
 ## Atualizar esta skill
 
-Fato novo sobre o agente entra em `references/armadilhas.md` e vira caso em `evals/evals.json` (o caso cita o código da regra; caso "pendente" espera a medição), com código, data e marca, como regra geral: sem nome de cliente, pessoa, ID, telefone ou valor, e sem descrever como obter dado sensível (só a proteção). O KB-18 da `datacrazy-automacoes` fica só com o bloco e aponta para cá. Depois de mudar, rode `node scripts/espelhar-skills.js` na raiz do repositório para atualizar `.agents/skills/` (o pre-commit recusa espelho diferente).
+Fato novo sobre o agente entra em `references/armadilhas.md` e vira caso em `evals/evals.json` (o caso cita o código da regra; caso "pendente" espera a medição), com código, data e marca, como regra geral: sem nome de cliente, pessoa, ID, telefone ou valor, e sem descrever como obter dado sensível (só a proteção). O KB-18 da `datacrazy-automacoes` fica só com o bloco e aponta para cá. Depois de mudar, rode `node scripts/espelhar-skills.js` na raiz do repositório para atualizar `.agents/skills/` (o pre-commit recusa espelho diferente) e, antes do PR, o Eval A/B dos casos (`eval/agentes.js` da pasta de manutenção do repositório: main × pasta de trabalho, nos 3 modelos); só entra sem REGRESSÃO.

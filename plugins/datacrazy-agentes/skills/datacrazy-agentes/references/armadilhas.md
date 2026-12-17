@@ -69,7 +69,7 @@ Em `GET /tools/internal` e no `tools/list` do MCP. Desligada, some da lista de e
 Inclusive a de erro de cada bloco API e JavaScript e o "nenhuma" das condições. O retorno nunca inclui campos da empresa; segredo vai em Parâmetro do sistema do tipo Secreto. Teste a saída de erro antes de ligar a ferramenta a um agente.
 
 **F4 · A IA não pode ter acesso a segredo.** ✅ regra da casa, dez/2026
-Se um resultado de ferramenta, log ou detalhe de sessão trouxer valor de campo da empresa: não repita, não grave, não use. Pare, avise a pessoa e corrija a ferramenta. Ao inspecionar sessões, logs e execuções, filtre os campos necessários em vez de imprimir o objeto. Vale também para a configuração de servidor MCP externo e de conector: a credencial é preenchida pela pessoa na tela, e a IA não a pede, não a lê e não a repete.
+Se um resultado de ferramenta, log ou detalhe de sessão trouxer valor de campo da empresa: não repita, não grave, não use. Pare, avise a pessoa e corrija a ferramenta. Ao inspecionar sessões, logs e execuções, filtre os campos necessários em vez de imprimir o objeto (o `agente.mjs` já filtra; não abra a execução inteira nem o JSON bruto). Vale também para a configuração de servidor MCP externo e de conector: a credencial é preenchida pela pessoa na tela, e a IA não a pede, não a lê e não a repete. **Se a própria pessoa oferecer colar no chat** token, senha, cabeçalho ou URL com credencial, recuse e mande preencher na tela; nunca responda "se preferir, pode mandar aqui".
 
 **F5 · Ferramenta interna tem rótulo de risco: o agente de atendimento só recebe Leitura e a Ação do assunto.** 🟡 dez/2026
 `GET /tools/internal` › `metadata.category`: em dez/2026, 51 Leitura, 60 Ação e 15 Destrutiva, inclusive ferramentas que criam e alteram **automações**, **agentes**, **skills** e **bases**. Agente que fala com cliente não recebe Destrutiva nem ferramenta de agentes, skills, bases ou automações: uma conversa pode levá-lo a apagar ou reescrever cadastro. 18 ferramentas têm `require_approval: "always"` (as exclusões, `flow_create`, `flow_update`, `agent_update`); o que essa aprovação faz numa conversa **não foi medido**: não conte com ela como trava. `flow_create` e `flow_update` gravam versão **inativa** (a em uso não muda).
@@ -80,7 +80,7 @@ Gmail envia e responde e-mail; Google Calendar cria, edita e apaga evento; um se
 ## Base de conhecimento
 
 **K1 · Correção feita na tela tem que voltar para a fonte.** 🟡 dez/2026
-Desde dez/2026 a tela abre o documento da base, edita o Markdown e reprocessa ao salvar, e `GET /knowledge-bases/{id}/documents/{docId}/content` devolve o texto. A fonte da KB continua no repositório: antes de reenviar um documento, leia o conteúdo atual e traga para a fonte o que foi corrigido na tela; senão o envio apaga a correção.
+Desde dez/2026 a tela abre o documento da base, edita o Markdown e reprocessa ao salvar, e `GET /knowledge-bases/{id}/documents/{docId}/content` devolve o texto. A fonte da KB continua no repositório: antes de reenviar um documento, leia o conteúdo atual e traga para a fonte o que foi corrigido na tela; senão o envio apaga a correção. Depois do envio, confira o documento: chega `pending` e só vale quando fica `completed` (sem isso o agente continua com a versão anterior ou sem o documento).
 
 ## Skills e sub-agentes
 
@@ -100,7 +100,7 @@ Ordem: (1) trava por tag de teste, (2) conferir, (3) só então trocar o agente 
 - Na tela (dez/2026) cada cadência escolhe **Mensagem padrão**, **Instrução** (texto livre) ou **Ferramenta** (executa uma ferramenta ligada). Nenhuma das três decide se o follow-up é necessário.
 - **Follow-up só quando precisa:** desligue o nativo e faça por automação. O agente chama uma ferramenta MCP "agendar retorno" só quando há pendência (horário oferecido, dado pedido) ou retorno combinado; um JavaScript converte o "quando" relativo em data dentro do horário de atendimento (o agente calcula data mal); a mensagem sai agendada (`scheduledDate`) e uma automação de mensagem recebida cancela as agendadas. Conversa resolvida não chama a ferramenta e fica sem follow-up.
 - 🟡 dez/2026: com o follow-up desligado, execução `resolved` tira o agente da conversa; a entrada precisa recolocá-lo quando o contato voltar.
-- Para ler: execuções com `source: "followup"` em `GET /analytics/{agentId}/recent?skip&take` (`page` repete a 1ª página); o texto está em `GET /analytics/executions/{id}` › `outputText`, e a instrução em `inputText`.
+- Para ler: execuções com `source: "followup"` em `GET /analytics/{agentId}/recent?skip&take` (`page` repete a 1ª página); o texto está em `GET /analytics/executions/{id}` › `outputText`, e a instrução em `inputText`. Para saber se o follow-up saiu depois de conversa encerrada, compare com a execução anterior da mesma conversa: `resolutionStatus` (`resolved`) e `handoff` vêm na lista, só em parte das execuções (🟡 dez/2026), e não no detalhe. `agente.mjs execucoes` mostra origem, resolução e transferência lado a lado, sem imprimir a execução inteira (F4).
 
 **O3 · O PUT do agente é parcial; faça backup antes.** ✅ out/2026
 Só os campos enviados mudam. Se mandar de volta o objeto lido inteiro, tire `whenToUse` e `parentAgentId` (🟡 nov/2026: "Only a sub-agent has a when-to-use"). `properties` é substituído como um bloco.
