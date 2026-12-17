@@ -76,6 +76,8 @@ Sempre: backup do GET antes, GET depois, comparar.
 - `GET /tools/internal`: as ferramentas do CRM (121 em dez/2026) **mais as automações com gatilho MCP Server Tool ativas**, pelo nome. A automação só aparece **ativa**.
 - Cada item traz `metadata`: `category` (`ReadOnly` / `Actionable` / `Destructive` = Leitura / Ação / Destrutiva na tela), `riskLevel` (`low` / `medium` / `high`), `require_approval` (`never` / `always` / `on_high_risk`) e `group` (leads, products, flows, agents…). Antes de ligar, leia: **F5** em [armadilhas.md](armadilhas.md).
 - A ferramenta entra no agente pelo nome em `properties.internalTools` (tela: Agente › Ferramentas › Internas; a automação aparece no grupo Automações) ou no "O que carrega" de uma skill.
+- Nativas: `properties.behaviors` (transferir, finalizar, follow-up) e `properties.capabilities` (`web_search`, `text_to_pdf`). Em `toolCalls` da execução, `toolType` diz a família: `native` (`search_web`, `send_message_to_customer`), `mcp` (internas e automações) e `knowledge_base` (uma ferramenta por base ligada, `search_kb_<nome da base>_<código>`).
+- O que cada uma das 121 faz, o kit por papel de agente e o efeito da aprovação: [catalogo-de-ferramentas.md](catalogo-de-ferramentas.md).
 
 Como montar a automação da ferramenta: [ferramentas-mcp.md](ferramentas-mcp.md).
 

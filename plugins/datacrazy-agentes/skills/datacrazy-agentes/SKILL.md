@@ -52,14 +52,14 @@ Base `https://agentic.g1.datacrazy.io/api/agentic`, com a **chave de API da cont
 | Criar (já cria o atendente) | `POST /agents` |
 | Alterar | `PUT /agents/{id}` **parcial** (`PATCH` dá 404) |
 | Modelos (o ID é o `value`) | `GET /agents/models` |
-| Ferramentas do CRM (com rótulo de risco) e automações MCP ativas | `GET /tools/internal` |
+| Ferramentas do CRM (com rótulo de risco) e automações MCP ativas | `GET /tools/internal`; o que cada uma faz: [catálogo](references/catalogo-de-ferramentas.md) |
 | Skills da empresa · sub-agentes do agente | `GET /skills` · `GET /agents/{id}/sub-agents` |
 | Servidores MCP externos · conectores | `GET /mcp-connections` · `GET /integrations/connections` |
 | Bases de conhecimento | `GET/POST /knowledge-bases` · `POST /knowledge-bases/{id}/documents/upload` · `GET …/documents/{docId}/content` |
 | Testar sem conversa | `POST /completions {agentId, messages}` |
 | Execuções e custo | `GET /analytics/{agentId}/recent` (15 por página) · `GET /analytics/executions/{id}` |
 
-Corpos, propriedades e o que dá erro: [references/api-agentic.md](references/api-agentic.md). Ferramentas MCP: [references/ferramentas-mcp.md](references/ferramentas-mcp.md). Menu da tela, skills, sub-agentes, conectores, modelos e custo: [references/configuracao-e-custo.md](references/configuracao-e-custo.md).
+Corpos, propriedades e o que dá erro: [references/api-agentic.md](references/api-agentic.md). Ferramentas MCP: [references/ferramentas-mcp.md](references/ferramentas-mcp.md). **Qual ferramenta usar e quando** (nativas, 121 internas, conectores, kit por papel de agente): [references/catalogo-de-ferramentas.md](references/catalogo-de-ferramentas.md). Menu da tela, skills, sub-agentes, conectores, modelos e custo: [references/configuracao-e-custo.md](references/configuracao-e-custo.md).
 
 **Script:** `node scripts/agente.mjs --env <arquivo .env> <listar|ler|modelos|ferramentas|skills|subagentes|conectores|mcp|execucoes|execucao|prompt>`. Lê a chave só do arquivo indicado, grava o backup ao lado dele (na pasta do cliente, fora do git), esconde campos sensíveis e só grava com `--aplicar`.
 
@@ -73,7 +73,7 @@ Corpos, propriedades e o que dá erro: [references/api-agentic.md](references/ap
 3. Prompt e KB: escreva com a skill `agente-de-atendimento`. Antes de anexar, cheque P1 a P4.
 4. Agente numa automação ativa? Trava por tag de teste **antes** (O1).
 5. `agente.mjs prompt <id> <arquivo>` **sem** `--aplicar`: mostre à pessoa as linhas que saem e entram e **peça o OK**. Só então rode com `--aplicar`; o script confere modelo e ferramentas depois.
-6. Bases: `PUT {knowledgeBaseIds:[todas, inclusive as que já estavam]}`. Modelo: o `value` de `/agents/models`, com só os `supportedParams` no `modelConfig`. Ferramentas: só Leitura e a Ação do assunto, nada Destrutivo nem de agentes ou automações (F5); as de um assunto só vão no "O que carrega" de uma skill (S2).
+6. Bases: `PUT {knowledgeBaseIds:[todas, inclusive as que já estavam]}`. Modelo: o `value` de `/agents/models`, com só os `supportedParams` no `modelConfig`. Ferramentas: só Leitura e a Ação do assunto (o kit do papel em [catalogo-de-ferramentas.md](references/catalogo-de-ferramentas.md)), nada Destrutivo nem que altere agentes, skills, bases, automações ou o cadastro do CRM, e leitura de outros clientes só com motivo (F5); as de um assunto só vão no "O que carrega" de uma skill (S2).
 7. Teste e só então tire a trava.
 
 ### Testar
@@ -96,7 +96,7 @@ Corpos, propriedades e o que dá erro: [references/api-agentic.md](references/ap
 | Mensagem de madrugada ou follow-up depois de conversa encerrada | O2: `execucoes`, origem `followup` logo após `resolucao` `resolved` |
 | Cliente real atendido pela IA durante teste | O1, C4 |
 | Data errada ("hoje é…") | A aba Propriedades (fuso) sumiu em dez/2026: veja a data no "Contexto da Execução" (`inputText` da execução) antes de mexer |
-| Agente apagou ou alterou cadastro sem pedirem | F5 |
+| Agente apagou ou alterou cadastro sem pedirem | F5: a aprovação "sempre" pede o "sim" de quem está na conversa, o lead |
 | Agente mandou e-mail ou mexeu na agenda Google | F6 |
 | Correção feita na base pela tela sumiu | K1 |
 | Sub-agente não foi chamado / skill não carregou | S1, S2: "quando chamar" ou "quando usar" descrevendo a situação |

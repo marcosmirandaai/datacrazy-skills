@@ -12,7 +12,7 @@ Tela de dez/2026 (vista em 15/12/2026): **Agentes de IA › <agente>** (`crm.dat
 | Agente › Definições › Comportamentos | Finalizar conversa; Transferir atendente; Follow-up automático; estilo, emojis, assinatura, dividir mensagens | `properties.behaviors` (`finish_conversation`, `transfer_attendants`, `followup`, `followup_cadences`, `followup_final`), `properties.communication` |
 | Agente › Definições › Restrições | Tópicos permitidos e proibidos | `properties.guardrails` |
 | Agente › Modelo | Modelo (com rótulo de custo), **máximo de tokens de saída**, **Entender áudios**; os demais parâmetros aparecem conforme o modelo (`supportedParams`) | `model`, `temperature`, `properties.modelConfig` |
-| Agente › Ferramentas | **Nativas** (Finalizar conversa, Transferir atendente, Enviar mensagem, Busca na Web, Texto para PDF), **Internas** (CRM + automações MCP ativas, cada uma Leitura / Ação / Destrutiva), **Externas** (servidores MCP) | `properties.internalTools`, `tools` |
+| Agente › Ferramentas | **Nativas** (Finalizar conversa, Transferir atendente, Enviar mensagem, Busca na Web, Texto para PDF), **Internas** (CRM + automações MCP ativas, cada uma Leitura / Ação / Destrutiva), **Externas** (servidores MCP) | `properties.internalTools`, `properties.capabilities` (`web_search`, `text_to_pdf`), `tools`; o que cada uma faz: [catalogo-de-ferramentas.md](catalogo-de-ferramentas.md) |
 | Agente › Conhecimento | Ligar e desligar bases; abrir o documento e editar o Markdown na tela (salvar reprocessa) | `knowledgeBases` |
 | Agente › Plugins | **Conectores** (Google Calendar, Gmail) e **Skills** | `skills`; conectores em `/integrations/…` |
 | Agente › Instruções | Prompt (modelo Persona / Objetivo / Tom / Restrições / Exemplos) | `systemPrompt` |

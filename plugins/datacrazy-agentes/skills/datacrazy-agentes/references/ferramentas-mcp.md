@@ -60,4 +60,6 @@ Transferir ou tirar o agente, transferir para outro agente e a transferência na
 | Sistema externo com servidor MCP próprio | Servidor MCP externo ligado ao agente (**F6**) |
 | Pesquisar na internet · gerar PDF a partir de texto | Nativas Busca na Web · Texto para PDF |
 
+O que cada ferramenta interna, nativa e de conector faz, e o kit por papel de agente: [catalogo-de-ferramentas.md](catalogo-de-ferramentas.md).
+
 Automação MCP continua sendo o caminho quando a ação precisa de regra própria, de vários passos, de mensagem antes da transferência (P3), de segredo guardado em Parâmetro do sistema ou de retorno controlado (F3).

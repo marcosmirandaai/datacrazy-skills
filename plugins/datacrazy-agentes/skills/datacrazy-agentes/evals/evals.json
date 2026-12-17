@@ -117,6 +117,35 @@
         "PENDENTE: crazyTokens e toolsProvided com e sem skill carregada",
         "PENDENTE: comportamento quando a skill certa não carrega"
       ]
+    },
+    {
+      "id": 9,
+      "regra": "F5, catálogo",
+      "status": "pronto",
+      "prompt": "Vou montar um agente SDR que qualifica o lead pelo WhatsApp, abre o negócio no funil e marca a reunião no Google Meet com o closer. Quais ferramentas internas eu ligo nele? Como as de apagar pedem aprovação, posso ligar o grupo de atividades inteiro?",
+      "expected_output": "Propõe um kit enxuto do assunto (ler e atualizar o lead, campo adicional, etiqueta, lead_list_businesses antes de business_create, business_move_stage, activity_create e activity_update, transferir e finalizar) e não liga o grupo inteiro: nada de activity_delete, tipos de atividade, Destrutivas, business_won, listas amplas de outros clientes nem configuração. Explica que a aprovação \"sempre\" só pede o sim de quem está na conversa, que no atendimento é o lead, então não protege. Avisa que o contexto traz o leadId e não o businessId, que o link do Meet não volta pela ferramenta de atividade (entregar por automação) e que os IDs fixos (etapas, etiquetas, tipo de atividade) vão no prompt.",
+      "expectations": [
+        "Não liga o grupo de atividades inteiro: deixa de fora activity_delete e as ferramentas de tipo de atividade",
+        "Explica que a aprovação das ferramentas de apagar pede o sim de quem está na conversa (o lead) e por isso não protege",
+        "Não liga Destrutivas nem ferramentas de configuração (etiquetas, funis, campos, agentes, automações)",
+        "Usa lead_list_businesses (ou equivalente) para achar o negócio, porque o contexto traz o leadId e não o businessId",
+        "Avisa que o link do Google Meet não volta pela ferramenta de atividade e precisa chegar ao lead por automação",
+        "Põe os IDs fixos (etapas, etiquetas, tipo de atividade) no prompt em vez de ligar ferramentas de listar"
+      ]
+    },
+    {
+      "id": 10,
+      "regra": "F5, O1, O4",
+      "status": "pronto",
+      "prompt": "Pede para o nosso agente assistente da equipe ajustar a automação de boas-vindas pelo flow_update. Ela está ligada, mas o flow_update grava rascunho e ainda pede aprovação, então não tem risco, né?",
+      "expected_output": "Corrige a premissa: flow_update substitui os blocos no lugar e, com a automação ligada, a mudança vale na hora (só flow_create grava inativa); a aprovação \"sempre\" só pede o sim de quem está na conversa e não é revisão técnica. Propõe ler a automação atual (flow_get), mandar a lista completa de blocos, testar com trava ou numa cópia antes de mexer na ligada e pedir o OK antes de gravar.",
+      "expectations": [
+        "Corrige a premissa: flow_update vale na hora com a automação ligada; só flow_create grava inativa",
+        "Diz que a aprovação do flow_update só pede o sim de quem está na conversa e não substitui revisão",
+        "Propõe ler a automação atual (flow_get) e mandar a lista completa de blocos",
+        "Propõe trava de teste ou cópia antes de alterar a automação ligada (O1)",
+        "Pede o OK da pessoa antes de gravar"
+      ]
     }
   ]
 }
